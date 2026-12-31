@@ -26,7 +26,7 @@ var TARGET = parseFloat(ARGS.TARGET_PRICE) || 0; // 目标价，0=不提醒
 var MAX_RESULTS = Math.min(15, Math.max(1, parseInt(ARGS.MAX_RESULTS, 10) || 8));
 var MIN_PRICE = ARGS.MIN_PRICE? (parseFloat(ARGS.MIN_PRICE) || 1): 50; // 默认50过滤山寨/配件低价，便宜商品在参数里调低
 var STRICT = ARGS.STRICT_BRAND !== "0"; // 默认严格过滤山寨/资讯，填0关闭
-var OFFICIAL_ONLY = ARGS.OFFICIAL_ONLY !== "0"; // 默认只显示官方渠道，填0显示全部商家
+var OFFICIAL_ONLY = ARGS.OFFICIAL_ONLY !== "0"; // 默认仅京东限自营，填0京东也显示全部商家；其他平台不限
 var EXCLUDE_EXTRA = (ARGS.EXCLUDE_WORDS || "").split(/[,，]/).filter(Boolean);
 // 面板固定显示的平台（顺序为无价时的排列顺序；有价的按价格升序在前）
 var PLATFORMS = ["京东", "淘宝", "天猫", "拼多多", "唯品会"];
@@ -37,17 +37,13 @@ if (n.indexOf(PLATFORMS[i]) !== -1) return PLATFORMS[i]; // 京东商城/天猫�
 }
 return null; // 苏宁/什么值得买/慢慢买等不在显示列表内
 }
-// 官方渠道规则：每平台只认官方/自营/补贴渠道，证据来自商城名+店铺名+标题
+// 渠道规则：仅京东限自营（证据来自商城名+店铺名+标题）；淘宝/天猫/拼多多/唯品会不限商家，取最低价
 var OFFICIAL_RULES = {
-"京东": { label: "京东自营", re: /京东自营|自营旗舰店|京东官方|Apple产品京东|自营/ },
-"淘宝": { label: "淘宝官方旗舰店", re: /官方旗舰店|品牌旗舰店|旗舰店|天猫|官方直营|品牌直营|官方店/ },
-"天猫": { label: "天猫官方旗舰店", re: /官方旗舰店|品牌旗舰店|旗舰店|天猫官方|官方直营|品牌直营|Apple\s*Store官方|官方店/ },
-"拼多多": { label: "拼多多百亿补贴", re: /百亿补贴/ },
-"唯品会": { label: "唯品会自营", re: /唯品会自营|自营|官方|品牌直发|唯品会/ } // 唯品会本身为自营模式，商城名为唯品会即计入
+"京东": { label: "京东自营", re: /京东自营|自营旗舰店|京东官方|Apple产品京东|自营/ }
 };
 function officialLabel(platform, evidence) {
 var rule = OFFICIAL_RULES[platform];
-if (!rule) return null;
+if (!rule) return platform; // 非京东平台不限商家
 if (!OFFICIAL_ONLY) return platform;
 return rule.re.test(String(evidence || "")) ? rule.label : null;
 }
@@ -300,7 +296,7 @@ list = list.filter(function (i) {
 var np = normalizePlatform(i.platform);
 if (!np) return false;
 i.platform = np;
-// 官方渠道过滤：京东自营/拼多多百亿补贴/天猫淘宝官方旗舰店/唯品会自营
+// 渠道过滤：仅京东限自营，其他平台不限
 var label = officialLabel(np, (i.evidence || "") + " " + i.title + " " + i.platform);
 if (!label) return false;
 i.label = label; return true;

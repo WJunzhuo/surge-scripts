@@ -1,8 +1,8 @@
 #!name=商品比价 / 价格追踪
-#!desc=填商品名（如 AirPods 5），聚合什么值得买好价、京东搜索价、慢慢买，面板固定显示京东自营/淘宝官方旗舰店/天猫官方旗舰店/拼多多百亿补贴/唯品会自营 5 个官方渠道，每平台一个最低价、按价格升序，无价显示暂无；本机记录历史最低，达到目标价或创新低时通知。每天 9:00、21:00 自动检查。需将配套脚本 price-compare.js 放到 Surge 脚本目录（与配置同目录），或上传到自己的仓库后把 script-path 改为 Raw 链接。
+#!desc=填商品名（如 AirPods 5），聚合什么值得买好价、京东搜索价、慢慢买，面板固定显示京东（仅自营）/淘宝/天猫/拼多多/唯品会 5 个平台，每平台一个最低价、按价格升序，无价显示暂无；本机记录历史最低，达到目标价或创新低时通知。每天 9:00、21:00 自动检查。需将配套脚本 price-compare.js 放到 Surge 脚本目录（与配置同目录），或上传到自己的仓库后把 script-path 改为 Raw 链接。
 #!system=ios
 #!arguments=PRODUCT:"AirPods 5",TARGET_PRICE:"",MAX_RESULTS:"5",MIN_PRICE:"50",EXCLUDE_WORDS:"",STRICT_BRAND:"1",OFFICIAL_ONLY:"1"
-#!arguments-desc=PRODUCT: 商品名，越具体越准（如 AirPods 5、iPhone 17 Pro 256G）；TARGET_PRICE: 目标价（元），达到或低于时通知，留空只在创新低时通知；MAX_RESULTS: 已固定显示 5 个平台，此参数保留兼容；MIN_PRICE: 低于此价视为干扰项过滤，默认 50（搜便宜商品请调低）；EXCLUDE_WORDS: 额外排除词，逗号分隔（如 二手,翻新）；STRICT_BRAND: 1=严格过滤山寨/资讯（华强北、适用、5代蓝牙等），0=关闭；OFFICIAL_ONLY: 1=只显示官方渠道（京东自营、拼多多百亿补贴、天猫/淘宝官方旗舰店、唯品会自营），0=全部商家。
+#!arguments-desc=PRODUCT: 商品名，越具体越准（如 AirPods 5、iPhone 17 Pro 256G）；TARGET_PRICE: 目标价（元），达到或低于时通知，留空只在创新低时通知；MAX_RESULTS: 已固定显示 5 个平台，此参数保留兼容；MIN_PRICE: 低于此价视为干扰项过滤，默认 50（搜便宜商品请调低）；EXCLUDE_WORDS: 额外排除词，逗号分隔（如 二手,翻新）；STRICT_BRAND: 1=严格过滤山寨/资讯（华强北、适用、5代蓝牙等），0=关闭；OFFICIAL_ONLY: 1=仅京东限自营（其他平台不限商家），0=京东也显示全部商家。
 
 [Panel]
 PriceCompare = title="商品比价",content="点刷新搜索各平台价格",style=info,script-name=PriceCompare,update-interval=21600
