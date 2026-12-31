@@ -41,14 +41,27 @@ return null; // 苏宁/什么值得买/慢慢买等不在显示列表内
 var OFFICIAL_RULES = {
 "京东": { label: "京东自营", re: /京东自营|自营旗舰店|京东官方|Apple产品京东|自营/ }
 };
-function officialLabel(platform, evidence) {
+function officialLabel(platform, evidence, item) {
 var rule = OFFICIAL_RULES[platform];
 if (!rule) return platform; // 非京东平台不限商家
 if (!OFFICIAL_ONLY) return platform;
-return rule.re.test(String(evidence || "")) ? rule.label : null;
+var ev = String(evidence || "");
+if (rule.re.test(ev)) return rule.label;
+// 什么值得买京东条目常只有 mall=京东、无店铺字段（自营标记在 article_tag_arr，已并入 evidence）；
+// 京东直连又常被反爬。无第三方店铺特征时放行并标注待核实，避免京东自营恒为暂无。
+if (platform === "京东" && item && item.source === "值得买" &&
+!/专营店|专卖店|旗舰店|第三方|商家|店铺|数码专营|通讯专营/.test(ev)) return "京东自营（待核实）";
+return null;
 }
 function platformLabel(platform) {
 return OFFICIAL_ONLY && OFFICIAL_RULES[platform] ? OFFICIAL_RULES[platform].label : platform;
+}
+// 价格后仅显示版本：有线版/无线版（指充电盒；“无线耳机/无线通话”不算）
+function versionLabel(item) {
+var t = String((item && item.title) || "") + " " + String((item && item.evidence) || "");
+if (/无线充电|无线版|MagSafe|Qi\s*无线|支持无线充/i.test(t)) return "无线版";
+if (/有线充电|有线版|USB-C\s*充电|Type-C\s*充电/i.test(t)) return "有线版";
+return "";
 }
 
 // ---------- 工具 ----------
@@ -162,7 +175,8 @@ if (price === null ||!isRelevant(r.article_title, product)) return;
 // 标题明写售价（如“卖999”）却与价格字段差出数倍 -> 价格字段不可信，丢弃
 var tm = String(r.article_title || "").match(/(?:卖|售价|定价|价格)\s*[¥￥]?\s*(\d{2,6})/);
 if (tm && Math.abs(parseFloat(tm[1]) - price) > price * 2) return;
-var shop = [mall, r.article_shop_name, r.shop_name, r.store_name, r.seller_name, r.article_brand, r.brand_name].filter(Boolean).join(" ");
+var tags = Array.isArray(r.article_tag_arr) ? r.article_tag_arr.join(" ") : String(r.article_tag_arr || r.article_tag || "");
+var shop = [mall, tags, r.article_subtitle, r.article_shop_name, r.shop_name, r.store_name, r.seller_name, r.article_brand, r.brand_name].filter(Boolean).join(" ");
 out.push({
 price: price,
 platform: mall || "什么值得买",
@@ -297,7 +311,7 @@ var np = normalizePlatform(i.platform);
 if (!np) return false;
 i.platform = np;
 // 渠道过滤：仅京东限自营，其他平台不限
-var label = officialLabel(np, (i.evidence || "") + " " + i.title + " " + i.platform);
+var label = officialLabel(np, (i.evidence || "") + " " + i.title + " " + i.platform, i);
 if (!label) return false;
 i.label = label; return true;
 });
@@ -348,13 +362,13 @@ if (shouldNotify && hist.notifiedPrice!== lowest.price) {
 hist.notifiedPrice = lowest.price; saveHistory(hist);
 $notification.post("💰 " + PRODUCT + " " + fmtPrice(lowest.price),
 (lowest.label || lowest.platform) + (TARGET > 0 && lowest.price <= TARGET? " · 已达目标价 " + fmtPrice(TARGET): " · 本机记录新低"),
-shortTitle(lowest.title, 60), lowest.url || undefined);
+versionLabel(lowest) || PRODUCT, lowest.url || undefined);
 }
 if (isCron) return $done();
 
 var lines = list.map(function (i, idx) {
-return (idx + 1) + ". " + (i.label || i.platform) + " " + fmtPrice(i.price) + " · " +
-shortTitle(i.title, 26) + (i.date? " (" + i.date + ")": "");
+var v = versionLabel(i);
+return (idx + 1) + ". " + (i.label || i.platform) + " " + fmtPrice(i.price) + (v ? " · " + v : "");
 });
 // 无价的平台也列出，排在有价之后（按固定顺序）
 PLATFORMS.forEach(function (pl) {
