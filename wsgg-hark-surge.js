@@ -1330,8 +1330,11 @@ function buildPanelSuccess(p, r, baseTitle) {
   return { title, content: lines.join('\n'), icon: 'bolt.fill', 'icon-color': iconColor };
 }
 
-function buildNotifyBody(p, r) {
-  return p.owe ? `当前欠费 ¥${money(p.balance)}` : `剩余电费 ¥${money(p.balance)}`;
+function buildNotifyBody(p, r, isLow) {
+  if (p.owe) return `当前欠费 ¥${money(p.balance)}，请及时充值`;
+  return isLow
+    ? `剩余电费 ¥${money(p.balance)}，请及时充值`
+    : `剩余电费 ¥${money(p.balance)}`;
 }
 
 function notifyErrorOnce(ctx, username, title, msg) {
@@ -1375,6 +1378,11 @@ async function main() {
       safeDone();
       return;
     }
+    const rawLow = clean(env.LOW_BALANCE_THRESHOLD);
+    const lowThreshold = rawLow !== '' && Number.isFinite(Number(rawLow)) && Number(rawLow) >= 0 ? Number(rawLow) : 20;
+    const rawWd = clean(env.NOTIFY_WEEKDAY);
+    const notifyWeekday = rawWd !== '' && Number.isInteger(Number(rawWd)) && Number(rawWd) >= 0 && Number(rawWd) <= 6 ? Number(rawWd) : 0;
+    const forceNotify = isTruthy(env.FORCE_NOTIFY, false);
     const regions = await loadRegions(ctx, env, { timeout: 5000 });
     const r = await getData(ctx, force, { strictTtl: false });
     if (!r.cache || !r.cache.list) {
@@ -1389,8 +1397,19 @@ async function main() {
       return;
     }
     const p = parse(picked.acc, env, regions);
-    const nTitle = p.owe ? `${baseTitle} · 欠费` : (isLowBalance(p) ? `${baseTitle} · 余额偏低` : baseTitle);
-    ctx.notify({ title: nTitle, subtitle: '', body: buildNotifyBody(p, r) });
+    if (!Number.isFinite(p.balance)) {
+      if (r.error && notifyOnError) notifyErrorOnce(ctx, username, baseTitle, r.error);
+      safeDone();
+      return;
+    }
+    const isLow = !p.owe && p.balance < lowThreshold;
+    const isWeeklyDay = cnDate(Date.now()).getUTCDay() === notifyWeekday;
+    if (!p.owe && !isLow && !isWeeklyDay && !forceNotify) {
+      safeDone();
+      return;
+    }
+    const nTitle = p.owe ? `${baseTitle} · 欠费` : (isLow ? `${baseTitle} · 余额偏低` : baseTitle);
+    ctx.notify({ title: nTitle, subtitle: '', body: buildNotifyBody(p, r, isLow) });
     safeDone();
     return;
   }
