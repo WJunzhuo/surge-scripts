@@ -370,6 +370,9 @@ function buildEnv(args) {
     CM_SHOW_USED_FLOW: pick('show_used_flow', 'CM_SHOW_USED_FLOW', 'false'),
     CM_TITLE: pick('title', 'CM_TITLE', '中国移动'),
     CM_DEBUG: pick('debug', 'CM_DEBUG', 'false'),
+    CM_LOW_BALANCE_THRESHOLD: pick('low_balance_threshold', 'LOW_BALANCE_THRESHOLD', '20'),
+    CM_NOTIFY_WEEKDAY: pick('notify_weekday', 'NOTIFY_WEEKDAY', '0'),
+    CM_FORCE_NOTIFY: pick('force_notify', 'FORCE_NOTIFY', 'false'),
   };
 }
 
@@ -890,11 +893,15 @@ function parseMobile(feeData, planData, opts) {
   const planBody = (planData && (planData.rspBody || (planData.body && planData.body.rspBody))) || {};
   const planInfo = planBody.newPlanRemainQryRes || planBody;
 
-  const feeNum = parseFloat(feeInfo.realBalanceFee || feeInfo.curFee || '0');
+  const rawFee = feeInfo.realBalanceFee != null && String(feeInfo.realBalanceFee).trim() !== ''
+    ? feeInfo.realBalanceFee
+    : (feeInfo.curFee != null && String(feeInfo.curFee).trim() !== '' ? feeInfo.curFee : null);
+  const feeNum = rawFee !== null ? parseFloat(rawFee) : NaN;
   const fee = {
     title: '剩余话费',
-    number: Number.isFinite(feeNum) ? feeNum.toFixed(2) : '0.00',
+    number: Number.isFinite(feeNum) ? feeNum.toFixed(2) : '--',
     unit: '元',
+    valid: Number.isFinite(feeNum),
   };
 
   const flowArrDirect = Array.isArray(planInfo.planRemianFlowListRes) ? planInfo.planRemianFlowListRes
@@ -1268,43 +1275,41 @@ async function handleNotify(ctx) {
   }
 
   const ds = r.ds;
-  const ins = insights(ctx, ds);
-  const phone = getPhone(ctx);
-  const masked = /^\d{11}$/.test(phone) ? `${phone.slice(0, 3)}****${phone.slice(7)}` : '--';
 
   if (!r.fromCache && r.stage !== 'session') {
     ctx.storage.set('cm_expire_notify', '0');
     ctx.storage.set('cm_expire_fails', '0');
   }
 
-  const subtitle = ins.lowFee
-    ? `话费不足 · ¥${ds.fee.number}`
-    : r.fromCache
-      ? `话费 ¥${ds.fee.number}（${ds.stale || '缓存'}）`
-      : `话费 ¥${ds.fee.number} · 本月剩 ${ins.daysLeft} 天`;
+  const feeVal = ds.fee && ds.fee.valid !== false ? parseFloat(ds.fee.number) : NaN;
+  if (!Number.isFinite(feeVal)) {
+    dlog('通知跳过：未获取到有效话费余额');
+    return;
+  }
 
-  const lines = [];
-  let flowLine = `${ds.flow.title || '剩余流量'}：${ds.flow.number}${ds.flow.unit ? ' ' + ds.flow.unit : ''}${fmtPct(ds.flow)}`;
-  if (ds.otherFlow && ds.otherFlow.number && ds.otherFlow.number !== '--') {
-    flowLine += `｜其他：${ds.otherFlow.number}${ds.otherFlow.unit ? ' ' + ds.otherFlow.unit : ''}`;
-  }
-  lines.push(flowLine);
-  lines.push(`剩余语音：${ds.voice.number} ${ds.voice.unit || '分钟'}${fmtPct(ds.voice)}`);
-  if (ins.todayMB != null || ins.dailyMB != null) {
-    lines.push(`今日已用：${fmtMB(ins.todayMB)}｜日均可用：${fmtMB(ins.dailyMB)}`);
-    lines.push(`预测：${ins.forecastText}`);
-  }
-  if (r.fromCache && ds.stale === '登录过期') {
-    lines.push('会话已过期，打开「中国移动」App 停留几秒可恢复');
-  }
-  const updated = ds.updatedAt ? fmtTime(ds.updatedAt) : '--';
-  lines.push(`${masked} · 更新 ${updated}`);
+  const rawLow = String(ctx.env.CM_LOW_BALANCE_THRESHOLD || '').trim();
+  const lowThreshold = rawLow !== '' && Number.isFinite(Number(rawLow)) && Number(rawLow) >= 0 ? Number(rawLow) : 20;
+  const rawWd = String(ctx.env.CM_NOTIFY_WEEKDAY || '').trim();
+  const notifyWeekday = rawWd !== '' && Number.isInteger(Number(rawWd)) && Number(rawWd) >= 0 && Number(rawWd) <= 6 ? Number(rawWd) : 0;
+  const forceNotify = /^(1|true|yes|on)$/i.test(String(ctx.env.CM_FORCE_NOTIFY || '').trim());
 
-  const body = lines.join('\n');
-  dlog(`通知已推送：${subtitle}`);
+  const isOwe = feeVal < 0;
+  const isLow = !isOwe && feeVal < lowThreshold;
+  const isWeeklyDay = new Date(Date.now() + 8 * 3600000).getUTCDay() === notifyWeekday;
+  if (!isOwe && !isLow && !isWeeklyDay && !forceNotify) {
+    dlog(`通知跳过：余额 ¥${feeVal.toFixed(2)} >= ${lowThreshold}，非每周提醒日`);
+    return;
+  }
+
+  const amt = Math.abs(feeVal).toFixed(2);
+  const nTitle = isOwe ? `${title} · 欠费` : (isLow ? `${title} · 余额偏低` : title);
+  const body = isOwe
+    ? `当前欠费 ¥${amt}，请及时充值`
+    : (isLow ? `剩余话费 ¥${amt}，请及时充值` : `剩余话费 ¥${amt}`);
+  dlog(`通知已推送：${nTitle} / ${body}`);
   ctx.notify({
-    title: ins.lowFee ? `${title}（话费不足）` : title,
-    subtitle,
+    title: nTitle,
+    subtitle: '',
     body,
   });
 }
