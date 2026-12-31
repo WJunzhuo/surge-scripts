@@ -6,8 +6,10 @@
 'use strict';
 
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
+const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
 const CACHE_KEY = 'price_tracker_cache_v1';
+const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
 const MAX_LIMIT = 8;
@@ -15,6 +17,10 @@ const DEFAULT_LIMIT = 5;
 const DEFAULT_REFRESH_HOURS = 6;
 const MANUAL_DEBOUNCE_MS = 15000;
 const REQUEST_TIMEOUT_SEC = 10;
+const DETAIL_TIMEOUT_SEC = 5;
+const MAX_DETAIL_CHECKS = 8;
+const MAX_DETAIL_PER_PLATFORM = 3;
+const MAX_DETAIL_CACHE_ENTRIES = 120;
 const MIN_VARIANT_HITS = 3;
 const FETCH_LIMIT = 50;
 
@@ -167,6 +173,7 @@ function parseConfig(env) {
   const title = String(env.TITLE || '全网比价').trim() || '全网比价';
   const notifyEnabled = parseBool(env.NOTIFY_ENABLED, true);
   const perPlatform = parseBool(env.PER_PLATFORM, true);
+  const officialOnly = parseBool(env.OFFICIAL_ONLY, true);
   const rawPlatforms = String(env.PLATFORMS == null ? '' : env.PLATFORMS).trim();
   const platforms = [];
   if (rawPlatforms && rawPlatforms.toUpperCase() !== 'ALL') {
@@ -194,6 +201,7 @@ function parseConfig(env) {
     title,
     notifyEnabled,
     perPlatform,
+    officialOnly,
     platforms,
     policy,
   };
@@ -205,6 +213,7 @@ function buildCacheFingerprint(cfg) {
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
     p: cfg.perPlatform,
+    o: cfg.officialOnly,
     pl: cfg.platforms,
   });
 }
@@ -457,6 +466,79 @@ function formatMallName(mall) {
   return m;
 }
 
+function collectRowChannelText(row, extraText) {
+  const parts = [];
+  if (row) {
+    if (row.article_mall) parts.push(String(row.article_mall));
+    if (row.article_title) parts.push(String(row.article_title));
+    if (Array.isArray(row.article_tag_arr)) {
+      row.article_tag_arr.forEach((t) => { if (t) parts.push(String(t)); });
+    }
+    if (row.article_tag) parts.push(String(row.article_tag));
+    if (row.article_first_tag) parts.push(String(row.article_first_tag));
+    if (Array.isArray(row.article_second_tag)) {
+      row.article_second_tag.forEach((t) => { if (t) parts.push(String(t)); });
+    }
+    if (row.article_subtitle) parts.push(String(row.article_subtitle));
+    if (row.article_type_name) parts.push(String(row.article_type_name));
+  }
+  if (extraText) parts.push(String(extraText));
+  return parts.join(' ');
+}
+
+function stripSpecFalsePositives(text) {
+  return String(text || '')
+    .replace(/官方标配|官方正品|官方售后|官方保修|官方同款|官方质保|官方参数|官方价格|官方定价|官方渠道说明/g, ' ');
+}
+
+function classifyOfficialChannel(row, mall, extraText) {
+  const rawText = collectRowChannelText(row, extraText);
+  const text = stripSpecFalsePositives(rawText);
+  const hasThirdParty = /(第三方|个人店铺|个人卖家|个人闲置|个人转让)/.test(text);
+
+  if (mall === '京东') {
+    if (hasThirdParty || /京喜自营/.test(text)) return { official: false, label: '', rejected: true };
+    if (/京东国际自营|京东自营|自营旗舰店|自营/.test(text)) return { official: true, label: '自营', rejected: false };
+    return { official: false, label: '', rejected: false };
+  }
+  if (mall === '拼多多') {
+    if (hasThirdParty) return { official: false, label: '', rejected: true };
+    if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
+    return { official: false, label: '', rejected: false };
+  }
+  if (mall === '天猫') {
+    if (hasThirdParty) return { official: false, label: '', rejected: true };
+    if (/天猫超市/.test(text)) return { official: true, label: '超市', rejected: false };
+    if (/天猫国际自营|天猫国际直营|官方直营|品牌直营/.test(text)) return { official: true, label: '自营', rejected: false };
+    if (/Apple\s*Store|品牌官方/i.test(text)) return { official: true, label: '官方', rejected: false };
+    if (/官方旗舰|旗舰店/.test(text)) return { official: true, label: '旗舰', rejected: false };
+    if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
+    return { official: false, label: '', rejected: false };
+  }
+  if (mall === '淘宝') {
+    if (hasThirdParty) return { official: false, label: '', rejected: true };
+    if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
+    if (/官方直营|品牌直营/.test(text)) return { official: true, label: '自营', rejected: false };
+    if (/官方旗舰|天猫官方|旗舰店/.test(text)) return { official: true, label: '旗舰', rejected: false };
+    return { official: false, label: '', rejected: false };
+  }
+  if (mall === '唯品会') {
+    if (/(第三方|个人店铺|个人卖家|个人)/.test(text)) return { official: false, label: '', rejected: true };
+    return { official: true, label: '自营', rejected: false };
+  }
+  if (hasThirdParty) return { official: false, label: '', rejected: true };
+  if (/自营/.test(text)) return { official: true, label: '自营', rejected: false };
+  if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
+  if (/天猫超市/.test(text)) return { official: true, label: '超市', rejected: false };
+  if (/官方旗舰|旗舰店/.test(text)) return { official: true, label: '旗舰', rejected: false };
+  if (/官方直营|品牌直营/.test(text)) return { official: true, label: '官方', rejected: false };
+  return { official: false, label: '', rejected: false };
+}
+
+function formatMallDisplay(it) {
+  return it && it.channelLabel ? `${it.mall}(${it.channelLabel})` : (it && it.mall ? it.mall : '未知平台');
+}
+
 function charDisplayWidth(ch) {
   return ch.codePointAt(0) <= 0x7f ? 1 : 2;
 }
@@ -508,10 +590,10 @@ function compactTitle(title, keyword) {
     .replace(/Apple\s*\/\s*苹果|苹果|Apple/gi, '')
     .replace(/适用(?:苹果|安卓|iPhone|iPad|Mac|手机|平板|\s|\d)+/gi, ' ')
     .replace(/适用于|适用/g, ' ')
-    .replace(/无线充电盒版本|无线充电盒/g, '无线充盒')
-    .replace(/有线充电盒/g, '有线充盒')
-    .replace(/USB-C\s*充电盒/gi, 'USB-C盒')
-    .replace(/MagSafe\s*充电盒/gi, 'MagSafe盒')
+    .replace(/无线充电盒版本|无线充电盒/g, '无线盒')
+    .replace(/有线充电盒/g, '有线盒')
+    .replace(/USB-C\s*充电盒/gi, 'C口盒')
+    .replace(/MagSafe\s*充电盒/gi, '磁吸盒')
     .replace(/支持主动降噪/g, '降噪')
     .replace(/主动降噪/g, '降噪')
     .replace(/无线蓝牙耳机|蓝牙无线耳机|真无线蓝牙耳机|头戴式蓝牙耳机|蓝牙耳机|无线耳机|头戴式|半入耳式|入耳式|超长续航/g, ' ')
@@ -525,14 +607,14 @@ function compactTitle(title, keyword) {
   const tokensClean = s.split(/\s+/).filter(Boolean);
   if (tokensClean.length > 1) {
     const specific = tokensClean.filter((t) => t !== '降噪' && t !== '降噪版' && t !== '降噪款');
-    if (specific.length > 0 && tokensClean.some((t) => /充盒|USB-C盒|MagSafe盒|标准版|\d{4}款/.test(t))) {
+    if (specific.length > 0 && tokensClean.some((t) => /无线盒|有线盒|C口盒|磁吸盒|充盒|USB-C盒|MagSafe盒|标准版|\d{4}款/.test(t))) {
       s = specific.join(' ');
     }
   }
 
   if (!s) s = String(title || '').trim();
-  // 按显示宽度控制在约 8~10 单位内（ASCII=1，中文=2），适配 iPhone 单行不换行
-  const maxWidth = 10;
+  // 按显示宽度控制在约 6~8 单位内（ASCII=1，中文=2），搭配渠道标签后仍适配 iPhone 单行不换行
+  const maxWidth = 8;
   const segs = s.split(/\s+/).filter(Boolean);
   if (segs.length > 1 && measureDisplayWidth(s) > maxWidth) {
     const first = segs[0];
@@ -543,7 +625,7 @@ function compactTitle(title, keyword) {
   return truncateDisplayWidth(s, maxWidth);
 }
 
-function filterAndRankWithMeta(rows, keyword, cfg, nowMs) {
+function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
   const seenKey = new Set();
   const matched = [];
 
@@ -563,13 +645,19 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs) {
 
     const mall = formatMallName(row.article_mall);
     if (cfg.platforms && cfg.platforms.length > 0 && cfg.platforms.indexOf(mall) < 0) continue;
+    const articleId = String(row.article_id || '').trim();
+    const extraText = detailMap && articleId && detailMap[articleId] ? detailMap[articleId] : '';
+    const chInfo = classifyOfficialChannel(row, mall, extraText);
+    if (cfg.officialOnly && !chInfo.official) continue;
     const pubTs = Number(row.publish_date_lt) || 0;
     const url = String(row.article_url || '').trim();
     const shortDesc = compactTitle(title, keyword);
 
     matched.push({
-      id: String(row.article_id || url || (mall + '_' + price + '_' + title)),
+      id: String(articleId || url || (mall + '_' + price + '_' + title)),
       mall,
+      channelLabel: chInfo.label,
+      official: chInfo.official,
       price,
       priceRaw: String(row.article_price || '').trim(),
       title,
@@ -620,10 +708,11 @@ function filterAndRankRows(rows, keyword, cfg, nowMs) {
 
 /* ==================== 网络请求 ==================== */
 
-function httpGetJson(url, policy) {
+function httpGetJson(url, policy, timeoutSec) {
+  const tSec = Number.isFinite(timeoutSec) && timeoutSec > 0 ? timeoutSec : REQUEST_TIMEOUT_SEC;
   const req = {
     url,
-    timeout: REQUEST_TIMEOUT_SEC,
+    timeout: tSec,
     headers: {
       'User-Agent': SMZDM_UA,
       Accept: 'application/json',
@@ -637,7 +726,7 @@ function httpGetJson(url, policy) {
       if (settled) return;
       settled = true;
       reject(new Error('请求超时'));
-    }, (REQUEST_TIMEOUT_SEC + 2) * 1000);
+    }, (tSec + 2) * 1000);
 
     try {
       $httpClient.get(req, (err, resp, body) => {
@@ -678,6 +767,109 @@ async function fetchKeywordRows(query, policy) {
   return rows;
 }
 
+function extractDetailChannelText(detailJson) {
+  const dd = detailJson && detailJson.data && typeof detailJson.data === 'object' ? detailJson.data : null;
+  if (!dd) return '';
+  const parts = [];
+  if (Array.isArray(dd.article_tag_list)) {
+    dd.article_tag_list.forEach((t) => {
+      const n = t && (t.name || t.display);
+      if (n) parts.push(String(n));
+    });
+  }
+  if (dd.article_filter_content) {
+    parts.push(String(dd.article_filter_content).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+  }
+  return parts.join(' ').slice(0, 600);
+}
+
+function pruneDetailCache(cacheObj) {
+  const keys = Object.keys(cacheObj || {});
+  if (keys.length <= MAX_DETAIL_CACHE_ENTRIES) return cacheObj;
+  keys.sort((a, b) => (Number((cacheObj[b] && cacheObj[b].t) || 0) - Number((cacheObj[a] && cacheObj[a].t) || 0)));
+  const next = {};
+  for (let i = 0; i < MAX_DETAIL_CACHE_ENTRIES; i++) next[keys[i]] = cacheObj[keys[i]];
+  return next;
+}
+
+async function enrichDetailMap(rows, keyword, cfg, nowMs) {
+  const detailMap = {};
+  if (!cfg.officialOnly || !Array.isArray(rows) || !rows.length) return detailMap;
+
+  const storedCache = readStoreJSON(DETAIL_CACHE_KEY, {});
+  const byMallOfficialPrice = {};
+  const byMallPending = {};
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!isValidDealChannel(row)) continue;
+    if (isExpiredOrSoldOut(row)) continue;
+    const title = String(row.article_title || '').trim();
+    if (!title || !matchesKeywordModel(title, keyword)) continue;
+    if (isAccessoryRow(row, keyword)) continue;
+    if (matchesUserExclude(row, cfg.excludeWords)) continue;
+    const price = parsePrice(row.article_price);
+    if (price == null || price < cfg.minPrice) continue;
+    const mall = formatMallName(row.article_mall);
+    if (cfg.platforms && cfg.platforms.length > 0 && cfg.platforms.indexOf(mall) < 0) continue;
+    if (mall === '唯品会') continue;
+
+    const id = String(row.article_id || '').trim();
+    if (!/^\d+$/.test(id)) continue;
+    const cachedEntry = storedCache[id];
+    const cachedText = cachedEntry && typeof cachedEntry.x === 'string' ? cachedEntry.x : null;
+    if (cachedText !== null) detailMap[id] = cachedText;
+
+    const ch = classifyOfficialChannel(row, mall, cachedText || '');
+    if (ch.official) {
+      if (byMallOfficialPrice[mall] == null || price < byMallOfficialPrice[mall]) {
+        byMallOfficialPrice[mall] = price;
+      }
+    } else if (!ch.rejected && cachedText === null) {
+      if (!byMallPending[mall]) byMallPending[mall] = [];
+      byMallPending[mall].push({ id, price });
+    }
+  }
+
+  const toFetch = [];
+  const seenIds = new Set();
+  const mallOrder = Object.keys(byMallPending);
+  for (let mi = 0; mi < mallOrder.length; mi++) {
+    const mall = mallOrder[mi];
+    const list = byMallPending[mall].sort((a, b) => a.price - b.price);
+    const bestOfficial = byMallOfficialPrice[mall];
+    let count = 0;
+    for (let j = 0; j < list.length && count < MAX_DETAIL_PER_PLATFORM; j++) {
+      const cand = list[j];
+      if (bestOfficial != null && cand.price >= bestOfficial) break;
+      if (seenIds.has(cand.id)) continue;
+      seenIds.add(cand.id);
+      toFetch.push(cand.id);
+      count++;
+      if (toFetch.length >= MAX_DETAIL_CHECKS) break;
+    }
+    if (toFetch.length >= MAX_DETAIL_CHECKS) break;
+  }
+
+  if (!toFetch.length) return detailMap;
+
+  let cacheDirty = false;
+  await Promise.all(toFetch.map(async (id) => {
+    try {
+      const json = await httpGetJson(SMZDM_DETAIL_BASE + encodeURIComponent(id), cfg.policy, DETAIL_TIMEOUT_SEC);
+      const txt = extractDetailChannelText(json);
+      detailMap[id] = txt;
+      storedCache[id] = { t: nowMs, x: txt };
+      cacheDirty = true;
+    } catch (_) {
+      // 单条详情查询失败不影响列表已有结果
+    }
+  }));
+
+  if (cacheDirty) writeStoreJSON(DETAIL_CACHE_KEY, pruneDetailCache(storedCache));
+  return detailMap;
+}
+
 function mergeRawRows(existing, incoming) {
   const seen = new Set();
   const out = [];
@@ -698,7 +890,8 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
   if (!variants.length) return { items: [], totalDeals: 0, platformCount: 0 };
 
   let mergedRows = await fetchKeywordRows(variants[0], cfg.policy);
-  let result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs);
+  let detailMap = await enrichDetailMap(mergedRows, keyword, cfg, nowMs);
+  let result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs, detailMap);
 
   // 先试原词，若有效命中 <3 条则自动补查空格/紧凑变体并合并去重
   if (result.items.length < MIN_VARIANT_HITS && variants.length > 1) {
@@ -706,7 +899,9 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
       try {
         const extra = await fetchKeywordRows(variants[i], cfg.policy);
         mergedRows = mergeRawRows(mergedRows, extra);
-        result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs);
+        const extraDetail = await enrichDetailMap(mergedRows, keyword, cfg, nowMs);
+        detailMap = Object.assign({}, detailMap, extraDetail);
+        result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs, detailMap);
         if (result.items.length >= MIN_VARIANT_HITS) break;
       } catch (_) {
         // 变体查询失败不阻断已有主结果
@@ -740,9 +935,9 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       const lowest = showItems[0];
       if (target > 0 && lowest.price <= target) anyTargetHit = true;
       showItems.forEach((it, idx) => {
-        const parts = [`${idx + 1}. ${it.mall}`, `¥${formatPrice(it.price)}`];
+        const parts = [`${idx + 1}. ${formatMallDisplay(it)}`, `¥${formatPrice(it.price)}`];
         if (it.shortDesc) parts.push(it.shortDesc);
-        if (it.dateLabel) parts.push(it.dateLabel);
+        if (!it.channelLabel && it.dateLabel) parts.push(it.dateLabel);
         lines.push(parts.join(' · '));
       });
     } else {
@@ -773,9 +968,9 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     } else if (meta.debounced) {
       footer += ' · 刚刷新请15秒后再试';
     } else if (meta.fromCache) {
-      footer += hasWhitelist ? ` · 已覆盖${platformCount}/${cfg.platforms.length}平台` : ` · 缓存${cfg.refreshHours}h`;
+      footer += hasWhitelist ? ` · ${cfg.officialOnly ? '官方渠道 · ' : ''}${platformCount}/${cfg.platforms.length}平台` : ` · 缓存${cfg.refreshHours}h`;
     } else if (hasWhitelist) {
-      footer += ` · 已覆盖${platformCount}/${cfg.platforms.length}平台`;
+      footer += ` · ${cfg.officialOnly ? '官方渠道 · ' : ''}${platformCount}/${cfg.platforms.length}平台`;
     } else if (cfg.perPlatform) {
       footer += totalDeals > platformCount ? ` · 共${totalDeals}条/${platformCount}平台` : ` · 共${platformCount}平台`;
     } else {
@@ -814,9 +1009,9 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       if (target > 0) head += hitTarget ? ` (低于目标¥${formatPrice(target)})` : ` (目标¥${formatPrice(target)})`;
       lines.push(head);
       showItems.forEach((it, idx) => {
-        const parts = [`${idx + 1}. ${it.mall}`, `¥${formatPrice(it.price)}`];
+        const parts = [`${idx + 1}. ${formatMallDisplay(it)}`, `¥${formatPrice(it.price)}`];
         if (it.shortDesc) parts.push(it.shortDesc);
-        if (it.dateLabel) parts.push(it.dateLabel);
+        if (!it.channelLabel && it.dateLabel) parts.push(it.dateLabel);
         lines.push(parts.join(' · '));
       });
     } else {
@@ -1003,7 +1198,7 @@ async function runNotify(cfg, nowMs) {
     if (isNewDay || isLowerPrice) {
       const relation = lowest.price < target ? '低于' : '等于';
       const title = `${kw} 好价 · ¥${formatPrice(lowest.price)}`;
-      const subtitle = `${lowest.mall} | ${relation}目标价 ¥${formatPrice(target)}`;
+      const subtitle = `${formatMallDisplay(lowest)} | ${relation}目标价 ¥${formatPrice(target)}`;
       const body = `${lowest.shortDesc || lowest.title}${lowest.dateLabel ? ' · ' + lowest.dateLabel : ''}`;
       sendNotification(title, subtitle, body, lowest.url);
 
