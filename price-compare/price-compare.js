@@ -26,6 +26,7 @@ var TARGET = parseFloat(ARGS.TARGET_PRICE) || 0; // 目标价，0=不提醒
 var MAX_RESULTS = Math.min(15, Math.max(1, parseInt(ARGS.MAX_RESULTS, 10) || 8));
 var MIN_PRICE = ARGS.MIN_PRICE? (parseFloat(ARGS.MIN_PRICE) || 1): 50; // 默认50过滤山寨/配件低价，便宜商品在参数里调低
 var STRICT = ARGS.STRICT_BRAND !== "0"; // 默认严格过滤山寨/资讯，填0关闭
+var OFFICIAL_ONLY = ARGS.OFFICIAL_ONLY !== "0"; // 默认只显示官方渠道，填0显示全部商家
 var EXCLUDE_EXTRA = (ARGS.EXCLUDE_WORDS || "").split(/[,，]/).filter(Boolean);
 // 面板固定显示的平台（顺序为无价时的排列顺序；有价的按价格升序在前）
 var PLATFORMS = ["京东", "淘宝", "天猫", "拼多多", "唯品会"];
@@ -35,6 +36,23 @@ for (var i = 0; i < PLATFORMS.length; i++) {
 if (n.indexOf(PLATFORMS[i]) !== -1) return PLATFORMS[i]; // 京东商城/天猫精选/拼多多百亿补贴等归一
 }
 return null; // 苏宁/什么值得买/慢慢买等不在显示列表内
+}
+// 官方渠道规则：每平台只认官方/自营/补贴渠道，证据来自商城名+店铺名+标题
+var OFFICIAL_RULES = {
+"京东": { label: "京东自营", re: /京东自营|自营旗舰店|京东官方|Apple产品京东|自营/ },
+"淘宝": { label: "淘宝官方旗舰店", re: /官方旗舰店|品牌旗舰店|旗舰店|天猫|官方直营|品牌直营|官方店/ },
+"天猫": { label: "天猫官方旗舰店", re: /官方旗舰店|品牌旗舰店|旗舰店|天猫官方|官方直营|品牌直营|Apple\s*Store官方|官方店/ },
+"拼多多": { label: "拼多多百亿补贴", re: /百亿补贴/ },
+"唯品会": { label: "唯品会自营", re: /唯品会自营|自营|官方|品牌直发|唯品会/ } // 唯品会本身为自营模式，商城名为唯品会即计入
+};
+function officialLabel(platform, evidence) {
+var rule = OFFICIAL_RULES[platform];
+if (!rule) return null;
+if (!OFFICIAL_ONLY) return platform;
+return rule.re.test(String(evidence || "")) ? rule.label : null;
+}
+function platformLabel(platform) {
+return OFFICIAL_ONLY && OFFICIAL_RULES[platform] ? OFFICIAL_RULES[platform].label : platform;
 }
 
 // ---------- 工具 ----------
@@ -148,9 +166,11 @@ if (price === null ||!isRelevant(r.article_title, product)) return;
 // 标题明写售价（如“卖999”）却与价格字段差出数倍 -> 价格字段不可信，丢弃
 var tm = String(r.article_title || "").match(/(?:卖|售价|定价|价格)\s*[¥￥]?\s*(\d{2,6})/);
 if (tm && Math.abs(parseFloat(tm[1]) - price) > price * 2) return;
+var shop = [mall, r.article_shop_name, r.shop_name, r.store_name, r.seller_name, r.article_brand, r.brand_name].filter(Boolean).join(" ");
 out.push({
 price: price,
 platform: mall || "什么值得买",
+evidence: shop + " " + (r.article_title || ""),
 title: r.article_title || "",
 date: (r.article_date || "").slice(0, 10),
 url: r.article_link || r.article_url || "",
@@ -168,12 +188,28 @@ var url = "https://search.jd.com/Search?keyword=" + encodeURIComponent(product) 
 httpGet(url, { "User-Agent": UA_PC, "Referer": "https://www.jd.com/"}, function (err, html) {
 if (err) return done(err, []);
 var items = [], seen = {};
+// 按商品块切分，块内含“自营”标记/店铺名才算京东自营（避免串到相邻商品）
+var chunks = html.split(/<li[^>]+class="[^"]*gl-item/);
+for (var ci = 1; ci < chunks.length && items.length < 30; ci++) {
+var chunk = chunks[ci].slice(0, 6000);
+var skuM = chunk.match(/data-sku="(\d+)"/);
+var titleM = chunk.match(/<em>([\s\S]*?)<\/em>/);
+if (!skuM || !titleM || seen[skuM[1]]) continue;
+seen[skuM[1]] = 1;
+var title = titleM[1].replace(/<[^>]+>/g, "").trim();
+var shopM = chunk.match(/class="[^"]*curr-shop[^"]*"[^>]*title="([^"]*)"/) || chunk.match(/data-shop_name="([^"]*)"/);
+var evidence = title + " " + (shopM ? shopM[1] : "") + (/京东自营|自营/.test(chunk) ? " 京东自营" : "");
+if (title && isRelevant(title, product)) items.push({ sku: skuM[1], title: title, evidence: evidence});
+}
+// 兜底：页面结构变化时退回旧解析（无自营证据，官方模式下会被过滤）
+if (!items.length) {
 var re = /data-sku="(\d+)"[\s\S]{0,3000}?<em>([\s\S]*?)<\/em>/g, m;
 while ((m = re.exec(html))!== null && items.length < 30) {
 if (seen[m[1]]) continue;
 seen[m[1]] = 1;
-var title = m[2].replace(/<[^>]+>/g, "").trim();
-if (title && isRelevant(title, product)) items.push({ sku: m[1], title: title});
+var t2 = m[2].replace(/<[^>]+>/g, "").trim();
+if (t2 && isRelevant(t2, product)) items.push({ sku: m[1], title: t2, evidence: t2});
+}
 }
 if (!items.length) return done(new Error("无结果/被反爬"), []);
 var ids = items.map(function (i) { return "skuIds=J_" + i.sku;}).join("&");
@@ -187,7 +223,7 @@ JSON.parse(data).forEach(function (p) { var v = parseFloat(p.p); if (v > 0) pric
 var out = [];
 items.forEach(function (i) {
 if (prices[i.sku]) out.push({
-price: prices[i.sku], platform: "京东", title: i.title, date: "",
+price: prices[i.sku], platform: "京东", evidence: i.evidence || i.title, title: i.title, date: "",
 url: "https://item.jd.com/" + i.sku + ".html", source: "京东"
 });
 });
@@ -208,7 +244,7 @@ while ((m = re.exec(html))!== null && out.length < 30) {
 var price = parsePrice(m[2]);
 if (price!== null && isRelevant(m[1], product)) {
 var plat = normalizePlatform(m[0]);
-if (plat) out.push({ price: price, platform: plat, title: m[1], date: "", url: url, source: "慢慢买"});
+if (plat) out.push({ price: price, platform: plat, evidence: m[0].replace(/<[^>]+>/g, " "), title: m[1], date: "", url: url, source: "慢慢买"});
 }
 }
 if (!out.length) return done(new Error("无结果/页面改版"), []);
@@ -263,7 +299,11 @@ if (!seen[k]) { seen[k] = 1; list.push(i);}
 list = list.filter(function (i) {
 var np = normalizePlatform(i.platform);
 if (!np) return false;
-i.platform = np; return true;
+i.platform = np;
+// 官方渠道过滤：京东自营/拼多多百亿补贴/天猫淘宝官方旗舰店/唯品会自营
+var label = officialLabel(np, (i.evidence || "") + " " + i.title + " " + i.platform);
+if (!label) return false;
+i.label = label; return true;
 });
 list.sort(function (a, b) { return a.price - b.price;});
 // 价格合理性过滤：远低于中位数的多为单件价/定金/配件/解析错误，远高于的为整箱/套装误报
@@ -291,7 +331,7 @@ var stamp = (now.getMonth() + 1) + "/" + now.getDate() + " " +
 ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
 
 if (!list.length) {
-var emptyLines = PLATFORMS.map(function (pl) { return pl + "：暂无"; });
+var emptyLines = PLATFORMS.map(function (pl) { return platformLabel(pl) + "：暂无"; });
 var empty = emptyLines.join("\n") + "\n数据源：" + status.join(" · ") +
 "\n换个更具体的商品名，或稍后再刷新（平台反爬会间歇拦截）";
 if (isCron) return $done();
@@ -311,18 +351,18 @@ var shouldNotify = (TARGET > 0 && lowest.price <= TARGET) || (isNewLow && hist.n
 if (shouldNotify && hist.notifiedPrice!== lowest.price) {
 hist.notifiedPrice = lowest.price; saveHistory(hist);
 $notification.post("💰 " + PRODUCT + " " + fmtPrice(lowest.price),
-lowest.platform + (TARGET > 0 && lowest.price <= TARGET? " · 已达目标价 " + fmtPrice(TARGET): " · 本机记录新低"),
+(lowest.label || lowest.platform) + (TARGET > 0 && lowest.price <= TARGET? " · 已达目标价 " + fmtPrice(TARGET): " · 本机记录新低"),
 shortTitle(lowest.title, 60), lowest.url || undefined);
 }
 if (isCron) return $done();
 
 var lines = list.map(function (i, idx) {
-return (idx + 1) + ". " + i.platform + " " + fmtPrice(i.price) + " · " +
+return (idx + 1) + ". " + (i.label || i.platform) + " " + fmtPrice(i.price) + " · " +
 shortTitle(i.title, 26) + (i.date? " (" + i.date + ")": "");
 });
 // 无价的平台也列出，排在有价之后（按固定顺序）
 PLATFORMS.forEach(function (pl) {
-if (!platSeen[pl]) lines.push((lines.length + 1) + ". " + pl + "：暂无");
+if (!platSeen[pl]) lines.push((lines.length + 1) + ". " + platformLabel(pl) + "：暂无");
 });
 var foot = "本机历史最低 " + fmtPrice(hist.lowest) + "（" + (hist.lowestDate || "") + "）" +
 (TARGET > 0? " · 目标 " + fmtPrice(TARGET): "") +
