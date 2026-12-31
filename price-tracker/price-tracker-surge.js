@@ -1,5 +1,5 @@
 // 全网商品比价与追踪 — Surge 原生 Panel + Cron 脚本
-// 数据源：什么值得买移动端好价列表接口（免登录、零 API Key）
+// 数据源：什么值得买移动端接口 + 慢慢买折扣搜索页（双源免登录、零 API Key）
 // 隐私说明：无遥测、无广告、无上报，所有缓存与提醒去重状态仅保存在本机 $persistentStore。
 // 参数由 .sgmodule 的 #!arguments 传入，格式 KEY=value 以 #@# 分隔。
 
@@ -8,7 +8,10 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v9';
+const MMB_SEARCH_BASE = 'https://s.manmanbuy.com/pc/search/result';
+const MMB_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const MMB_TIMEOUT_SEC = 8;
+const CACHE_KEY = 'price_tracker_cache_v10';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -206,7 +209,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 9,
+    v: 10,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -271,6 +274,115 @@ function formatItemDate(row, nowMs) {
   if (/^\d{1,2}-\d{1,2}$/.test(ad)) return ad;
   if (/^\d{1,2}:\d{2}$/.test(ad)) return bjParts(nowMs).mmdd;
   return '';
+}
+
+function parseMmbTimeToUnixSec(timeStr, nowMs) {
+  const s = String(timeStr || '').trim();
+  if (!s) return 0;
+  const nowBj = bjParts(nowMs);
+  let m = s.match(/^(\d+)\s*分钟前$/);
+  if (m) return Math.floor((nowMs - Number(m[1]) * 60000) / 1000);
+  m = s.match(/^(\d+)\s*小时前$/);
+  if (m) return Math.floor((nowMs - Number(m[1]) * 3600000) / 1000);
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?$/);
+  if (m) {
+    const iso = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T${(m[4] || '00').padStart(2, '0')}:${m[5] || '00'}:00+08:00`;
+    const ts = Date.parse(iso);
+    return Number.isFinite(ts) ? Math.floor(ts / 1000) : 0;
+  }
+  m = s.match(/^(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?$/);
+  if (m) {
+    let year = nowBj.year;
+    const mon = Number(m[1]);
+    const day = Number(m[2]);
+    let ts = Date.parse(`${year}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}T${(m[3] || '00').padStart(2, '0')}:${m[4] || '00'}:00+08:00`);
+    if (Number.isFinite(ts) && ts > nowMs + 86400000) {
+      year -= 1;
+      ts = Date.parse(`${year}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}T${(m[3] || '00').padStart(2, '0')}:${m[4] || '00'}:00+08:00`);
+    }
+    return Number.isFinite(ts) ? Math.floor(ts / 1000) : 0;
+  }
+  m = s.match(/^昨天\s*(\d{1,2}):(\d{2})$/);
+  if (m) {
+    const yBj = bjParts(nowMs - 86400000);
+    const ts = Date.parse(`${yBj.dateStr}T${m[1].padStart(2, '0')}:${m[2]}:00+08:00`);
+    return Number.isFinite(ts) ? Math.floor(ts / 1000) : 0;
+  }
+  m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (m) {
+    const ts = Date.parse(`${nowBj.dateStr}T${m[1].padStart(2, '0')}:${m[2]}:00+08:00`);
+    return Number.isFinite(ts) ? Math.floor(ts / 1000) : 0;
+  }
+  return 0;
+}
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+}
+
+function stripHtmlTags(str) {
+  return decodeHtmlEntities(String(str || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function normalizeMmbPriceText(priceRaw) {
+  const s = String(priceRaw || '').trim();
+  if (!s) return '';
+  return s.replace(/^(?:领[券卷]到手|券后价?|实付低?至?|到手价?|活动价)\s*/i, '').trim();
+}
+
+function parseMmbDiscountHtml(html, nowMs) {
+  const text = String(html || '');
+  if (!text) return [];
+  if (/alival\.manmanbuy\.com\/verify\.html|人机验证/i.test(text) && text.indexOf('DiscountItemPC_box__') < 0) {
+    throw new Error('慢慢买触发人机验证');
+  }
+  const parts = text.split(/<div class="DiscountItemPC_box__[^"]*"[^>]*>/);
+  const rows = [];
+  for (let i = 1; i < parts.length; i++) {
+    const chunk = parts[i].slice(0, 3800);
+    const urlM = chunk.match(/href="(https:\/\/cu\.manmanbuy\.com\/discuxiao_(\d+)\.aspx)"/i);
+    if (!urlM) continue;
+    const cxid = urlM[2];
+    const itemUrl = urlM[1];
+    const titleM = chunk.match(/DiscountItemPC_itemTitle__[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+    const subM = chunk.match(/DiscountItemPC_itemSubTitle__[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+    const tagBoxM = chunk.match(/DiscountItemPC_itemTagBox__[^>]*>([\s\S]*?)<\/div>/i);
+    const mallM = chunk.match(/DiscountItemPC_itemMall__[^>]*>([\s\S]*?)<\/(?:span|a|div)>/i);
+    const timeM = chunk.match(/DiscountItemPC_itemTime__[^>]*>([\s\S]*?)<\/(?:span|div)>/i);
+    const coverBadgeM = chunk.match(/DiscountItemPC_itemCover__[^>]*>\s*<span[^>]*>([\s\S]*?)<\/span>/i);
+    const title = stripHtmlTags(titleM ? titleM[1] : '');
+    const priceTextRaw = stripHtmlTags(subM ? subM[1] : '');
+    const mall = stripHtmlTags(mallM ? mallM[1] : '');
+    const timeStr = stripHtmlTags(timeM ? timeM[1] : '');
+    const tagsText = tagBoxM ? stripHtmlTags(tagBoxM[1]) : '';
+    const badgeText = coverBadgeM ? stripHtmlTags(coverBadgeM[1]) : '';
+    const expired = /^(?:已结束|已过期|已售罄|已失效)/.test(title) || /discountExpired|itemExpired/i.test(chunk.slice(0, 400));
+    const pubTs = parseMmbTimeToUnixSec(timeStr, nowMs);
+    const tagArr = [];
+    if (tagsText) tagsText.split(/\s+/).forEach((t) => { if (t) tagArr.push(t); });
+    if (badgeText && tagArr.indexOf(badgeText) < 0) tagArr.push(badgeText);
+    rows.push({
+      source: 'mmb',
+      article_id: 'mmb_' + cxid,
+      article_channel_id: '1',
+      article_mall: mall,
+      article_title: title,
+      article_price: normalizeMmbPriceText(priceTextRaw),
+      article_subtitle: priceTextRaw,
+      article_tag_arr: tagArr,
+      article_url: itemUrl,
+      publish_date_lt: pubTs > 0 ? String(pubTs) : '0',
+      article_date: timeStr.slice(0, 5),
+      stock_status: expired ? '1' : '0',
+    });
+  }
+  return rows;
 }
 
 function formatPrice(n) {
@@ -699,6 +811,7 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap, targetVaria
 
     matched.push({
       id: String(articleId || url || (mall + '_' + price + '_' + title)),
+      source: row.source === 'mmb' ? 'mmb' : 'smzdm',
       mall,
       channelLabel: chInfo.label,
       official: chInfo.official,
@@ -714,7 +827,12 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap, targetVaria
   }
 
   // 先按更新时间倒序，同平台同价同简化标题去重时保留最新一条
-  matched.sort((a, b) => b.pubTs - a.pubTs);
+  matched.sort((a, b) => {
+    if (b.pubTs !== a.pubTs) return b.pubTs - a.pubTs;
+    const la = a.channelLabel ? 1 : 0;
+    const lb = b.channelLabel ? 1 : 0;
+    return lb - la;
+  });
   const deduped = [];
   for (let i = 0; i < matched.length; i++) {
     const it = matched[i];
@@ -768,15 +886,12 @@ function filterAndRankRows(rows, keyword, cfg, nowMs) {
 
 /* ==================== 网络请求 ==================== */
 
-function httpGetJson(url, policy, timeoutSec) {
+function httpGetText(url, headers, policy, timeoutSec) {
   const tSec = Number.isFinite(timeoutSec) && timeoutSec > 0 ? timeoutSec : REQUEST_TIMEOUT_SEC;
   const req = {
     url,
     timeout: tSec,
-    headers: {
-      'User-Agent': SMZDM_UA,
-      Accept: 'application/json',
-    },
+    headers: headers || {},
   };
   if (policy) req.policy = policy;
 
@@ -802,11 +917,7 @@ function httpGetJson(url, policy, timeoutSec) {
           reject(new Error('HTTP ' + (status || 'ERR')));
           return;
         }
-        try {
-          resolve(JSON.parse(body));
-        } catch (_) {
-          reject(new Error('返回数据非有效 JSON'));
-        }
+        resolve(String(body == null ? '' : body));
       });
     } catch (e) {
       if (settled) return;
@@ -815,6 +926,29 @@ function httpGetJson(url, policy, timeoutSec) {
       reject(e);
     }
   });
+}
+
+async function httpGetJson(url, policy, timeoutSec) {
+  const text = await httpGetText(url, {
+    'User-Agent': SMZDM_UA,
+    Accept: 'application/json',
+  }, policy, timeoutSec);
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    throw new Error('返回数据非有效 JSON');
+  }
+}
+
+async function fetchMmbRows(query, policy, nowMs) {
+  const url = `${MMB_SEARCH_BASE}?c=discount&keyword=${encodeURIComponent(query)}&orderby=new&infoType=0&pageId=1`;
+  const html = await httpGetText(url, {
+    'User-Agent': MMB_UA,
+    Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+    'Accept-Language': 'zh-CN,zh;q=0.9',
+    Referer: 'https://www.manmanbuy.com/',
+  }, policy, MMB_TIMEOUT_SEC);
+  return parseMmbDiscountHtml(html, nowMs);
 }
 
 async function fetchKeywordRows(query, policy, offset) {
@@ -991,32 +1125,53 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
   const targetVariant = parsedKw.targetVariant;
   const activeSlots = targetVariant ? [targetVariant] : SLOT_VARIANTS;
   const variants = getQueryVariants(baseKw);
-  if (!variants.length) return { items: [], totalDeals: 0, platformCount: 0 };
+  if (!variants.length) return { items: [], totalDeals: 0, platformCount: 0, sources: { smzdm: false, mmb: false } };
 
-  let mergedRows = await fetchKeywordRows(variants[0], cfg.policy);
+  const [smzdmRes, mmbRes] = await Promise.allSettled([
+    fetchKeywordRows(variants[0], cfg.policy),
+    fetchMmbRows(variants[0], cfg.policy, nowMs),
+  ]);
+  const smzdmOk = smzdmRes.status === 'fulfilled';
+  const mmbOk = mmbRes.status === 'fulfilled';
+  if (!smzdmOk && !mmbOk) {
+    const errMsg = String((smzdmRes.reason && smzdmRes.reason.message) || (mmbRes.reason && mmbRes.reason.message) || '双源均拉取失败');
+    throw new Error(errMsg);
+  }
+  let mergedRows = [];
+  if (smzdmOk) mergedRows = mergeRawRows(mergedRows, smzdmRes.value);
+  if (mmbOk) mergedRows = mergeRawRows(mergedRows, mmbRes.value);
+
   let detailMap = await enrichDetailMap(mergedRows, baseKw, cfg, nowMs);
   let result = filterAndRankWithMeta(mergedRows, baseKw, cfg, nowMs, detailMap, targetVariant);
 
   // 先试原词，若有效命中 <3 条则自动补查空格/紧凑变体并合并去重
   if (result.items.length < MIN_VARIANT_HITS && variants.length > 1) {
     for (let i = 1; i < variants.length; i++) {
-      try {
-        const extra = await fetchKeywordRows(variants[i], cfg.policy);
-        mergedRows = mergeRawRows(mergedRows, extra);
-        const extraDetail = await enrichDetailMap(mergedRows, baseKw, cfg, nowMs);
-        detailMap = Object.assign({}, detailMap, extraDetail);
-        result = filterAndRankWithMeta(mergedRows, baseKw, cfg, nowMs, detailMap, targetVariant);
-        if (result.items.length >= MIN_VARIANT_HITS) break;
-      } catch (_) {
-        // 变体查询失败不阻断已有主结果
+      const [sExtra, mExtra] = await Promise.allSettled([
+        fetchKeywordRows(variants[i], cfg.policy),
+        mmbOk ? fetchMmbRows(variants[i], cfg.policy, nowMs) : Promise.resolve([]),
+      ]);
+      let gotNew = false;
+      if (sExtra.status === 'fulfilled' && sExtra.value.length) {
+        mergedRows = mergeRawRows(mergedRows, sExtra.value);
+        gotNew = true;
       }
+      if (mExtra.status === 'fulfilled' && mExtra.value.length) {
+        mergedRows = mergeRawRows(mergedRows, mExtra.value);
+        gotNew = true;
+      }
+      if (!gotNew) continue;
+      const extraDetail = await enrichDetailMap(mergedRows, baseKw, cfg, nowMs);
+      detailMap = Object.assign({}, detailMap, extraDetail);
+      result = filterAndRankWithMeta(mergedRows, baseKw, cfg, nowMs, detailMap, targetVariant);
+      if (result.items.length >= MIN_VARIANT_HITS) break;
     }
   }
 
   // 若检测到标准版/无线版（或关键词已指定版本）且槽位尚有缺失，仅做定向补搜填补缺失槽位（不覆盖首页新鲜好价）
   const hasVariantProduct = cfg.perPlatform && cfg.platforms && cfg.platforms.length > 0
     && (Boolean(targetVariant) || result.items.some((x) => x.variant === '标准版' || x.variant === '无线版'));
-  if (hasVariantProduct) {
+  if (hasVariantProduct && smzdmOk) {
     const missingSlots = getMissingSlotSet(result.items, cfg, activeSlots);
     if (missingSlots.size > 0) {
       const primaryIds = new Set(mergedRows.map((r) => String((r && (r.article_id || r.article_url)) || '')));
@@ -1077,10 +1232,21 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
       }
     }
   }
+  result.sources = { smzdm: smzdmOk, mmb: mmbOk };
   return result;
 }
 
 /* ==================== 面板与通知渲染 ==================== */
+
+function formatSourcesTag(sources) {
+  if (!sources || typeof sources !== 'object') return '';
+  const s = Boolean(sources.smzdm);
+  const m = Boolean(sources.mmb);
+  if (s && m) return '双源';
+  if (s) return '值得买';
+  if (m) return '慢慢买';
+  return '';
+}
 
 function buildPanelOutput(cfg, itemsByKw, meta) {
   const kws = cfg.keywords;
@@ -1182,6 +1348,8 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     }
 
     let footer = `更新 ${nowParts.hhmm}`;
+    const srcTag = formatSourcesTag(st && st.sources);
+    if (srcTag) footer += ` · ${srcTag}`;
     if (target > 0) footer += ` · 目标 ¥${formatPrice(target)}`;
     if (meta.staleError) {
       const errParts = bjParts(meta.errorAt || Date.now());
@@ -1243,6 +1411,15 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
   });
 
   let footer = `更新 ${nowParts.hhmm}`;
+  let anySmzdm = false;
+  let anyMmb = false;
+  kws.forEach((kw) => {
+    const sr = meta.statsByKw && meta.statsByKw[kw] && meta.statsByKw[kw].sources;
+    if (sr && sr.smzdm) anySmzdm = true;
+    if (sr && sr.mmb) anyMmb = true;
+  });
+  const multiSrcTag = formatSourcesTag({ smzdm: anySmzdm, mmb: anyMmb });
+  if (multiSrcTag) footer += ` · ${multiSrcTag}`;
   if (meta.staleError) {
     const errParts = bjParts(meta.errorAt || Date.now());
     footer = `拉取失败(${errParts.hhmm}) · 旧缓存(${nowParts.mmdd} ${nowParts.hhmm})`;
@@ -1330,7 +1507,7 @@ async function runPanel(cfg, nowMs) {
     try {
       const res = await searchDealsForKeyword(kw, cfg, nowMs);
       itemsByKw[kw] = res.items;
-      statsByKw[kw] = { totalDeals: res.totalDeals, platformCount: res.platformCount };
+      statsByKw[kw] = { totalDeals: res.totalDeals, platformCount: res.platformCount, sources: res.sources };
       successCount++;
     } catch (err) {
       lastErrMsg = String((err && err.message) || err || '网络异常');
@@ -1415,7 +1592,7 @@ async function runNotify(cfg, nowMs) {
       const res = await searchDealsForKeyword(kw, cfg, nowMs);
       items = res.items;
       nextItemsByKw[kw] = items;
-      nextStatsByKw[kw] = { totalDeals: res.totalDeals, platformCount: res.platformCount };
+      nextStatsByKw[kw] = { totalDeals: res.totalDeals, platformCount: res.platformCount, sources: res.sources };
       updatedAnyCache = true;
     } catch (_) {
       continue;
