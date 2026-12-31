@@ -3,7 +3,7 @@
 #!category=工具
 #!version=1.1.0
 #!date=2026-12-31
-#!arguments=phone:,capture:true,capture_notify:false,show_used_flow:false,title:中国移动,debug:false
+#!arguments=phone,capture:true,capture_notify:false,show_used_flow:false,title:中国移动,debug:false
 #!arguments-desc=phone: 11 位移动手机号；capture: 打开中国移动 App 时自动更新登录信息（true/false）；capture_notify: 每次抓到都通知（true/false，默认仅首次/恢复时通知）；show_used_flow: 显示已用流量（true/false）；title: 面板标题；debug: 显示调试信息（true/false）。
 
 [Panel]

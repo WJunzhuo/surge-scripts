@@ -4,7 +4,7 @@
 #!version=1.0.0
 #!date=2026-12-31
 #!system=ios
-#!arguments=SGCC_USERNAME:,SGCC_PASSWORD:,SGCC_SMS:,SGCC_ACCOUNT:,SGCC_REGION:北京,SGCC_POLICY:DIRECT,SGCC_CHANNEL:auto,SGCC_REFRESH:6,WIDGET_TITLE:网上国网,NOTIFY_ON_ERROR:true
+#!arguments=SGCC_USERNAME,SGCC_PASSWORD,SGCC_SMS:"",SGCC_ACCOUNT:"",SGCC_REGION:北京,SGCC_POLICY:DIRECT,SGCC_CHANNEL:auto,SGCC_REFRESH:6,WIDGET_TITLE:网上国网,NOTIFY_ON_ERROR:true
 #!arguments-desc=SGCC_USERNAME: 网上国网 App 登录手机号（必填）；SGCC_PASSWORD: 网上国网 App 登录密码（必填，支持含 &/=/%/#/! 等特殊字符，原样传入勿编码）；SGCC_SMS: 首次新设备登录提示需要验证时填写 6 位短信验证码，保存后刷新；SGCC_ACCOUNT: 多户号时填完整户号、尾号或 #2 表示第 2 个，留空显示第 1 个；SGCC_REGION: 所在省份（如 北京、上海、浙江、广东 等 31 省），阶梯电价与分界自动切换；SGCC_POLICY: 国网请求策略，默认 DIRECT；SGCC_CHANNEL: 取数通道（auto=先 App 限流切网页 / app=仅 App / web=仅网页）；SGCC_REFRESH: 刷新间隔小时（默认 6，建议 6/12/24）；WIDGET_TITLE: 面板与通知标题，默认「网上国网」；NOTIFY_ON_ERROR: 定时刷新遇到需短信验证码或账号密码错误时是否推送一次提醒（true/false）。另支持手动传入 MODE=panel|refresh|notify。
 
 # 说明：
