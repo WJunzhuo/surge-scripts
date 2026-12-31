@@ -8,7 +8,7 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v7';
+const CACHE_KEY = 'price_tracker_cache_v8';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -23,7 +23,7 @@ const MAX_DETAIL_PER_PLATFORM = 5;
 const MAX_DETAIL_CACHE_ENTRIES = 120;
 const MIN_VARIANT_HITS = 3;
 const FETCH_LIMIT = 50;
-const SLOT_VARIANTS = ['有线', '无线'];
+const SLOT_VARIANTS = ['标准版', '无线版'];
 const DEFAULT_CHANNEL_LABELS = { '京东': '自营', '拼多多': '百补', '唯品会': '自营', '抖音商城': '' };
 const FRESH_SUPPLEMENT_MS = 7 * 24 * 3600 * 1000;
 
@@ -206,7 +206,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 7,
+    v: 8,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -532,26 +532,37 @@ function stripWirelessHeadphoneNoise(text) {
     .replace(/真无线|无线蓝牙|无线耳机|无线通话|无线降噪|无线连接|无线音频|无线立体声|无线耳麦|无线音乐/gi, ' ');
 }
 
+function parseKeywordTarget(rawKeyword) {
+  const s = String(rawKeyword || '').trim();
+  const m = s.match(/^(.*?)[\s（(]*(标准版|无线版)[）)]*$/);
+  if (m) {
+    const baseKw = m[1].trim();
+    if (normalizeCompact(baseKw).length >= 2) {
+      return { displayKw: s, baseKw, targetVariant: m[2] };
+    }
+  }
+  return { displayKw: s, baseKw: s, targetVariant: '' };
+}
+
 function matchChargingVariantInText(rawText) {
   const cleaned = stripWirelessHeadphoneNoise(rawText);
   if (!cleaned.trim()) return '';
 
-  const dualChoiceRe = /(?:有线\s*[\/|或、]\s*无线|无线\s*[\/|或、]\s*有线)(?:充电盒|充盒|盒|版|版本)?/;
+  const dualChoiceRe = /(?:配\s*usb(?:\s*[\-]?\s*c)?\s*[\/|或、]\s*配?\s*无线|配\s*无线\s*[\/|或、]\s*配?\s*usb(?:\s*[\-]?\s*c)?|有线\s*[\/|或、]\s*无线|无线\s*[\/|或、]\s*有线|标准(?:版|款)?\s*[\/|或、]\s*无线(?:版|款)?|无线(?:版|款)?\s*[\/|或、]\s*标准(?:版|款)?|基础(?:版|款)?\s*[\/|或、]\s*无线(?:版|款)?|无线(?:版|款)?\s*[\/|或、]\s*基础(?:版|款)?|普通(?:版|款)?\s*[\/|或、]\s*无线(?:版|款)?|无线(?:版|款)?\s*[\/|或、]\s*普通(?:版|款)?)(?:充电盒|充盒|盒|版|款|版本)?/i;
   if (dualChoiceRe.test(cleaned)) return '';
 
-  const wirelessRe = /无线充电盒|配无线充电|无线充盒|无线盒|无线版本|无线版|支持无线充|magsafe|qi2/i;
-  const wiredStrictRe = /有线充电盒|有线充盒|有线盒|有线版本|有线版|usb[\s\-]?c\s*充电盒|type[\s\-]?c\s*充电盒/i;
-  const standardRe = /标准版/i;
+  const cleanedForWireless = cleaned.replace(/不支持无线充(?:电)?/gi, ' ');
+  const wirelessRe = /支持无线充(?:电)?|配\s*无线(?:充电盒|充盒|充电|盒|版本|版|款)?|无线充电盒|无线充盒|无线盒|无线版本|无线版|无线款|magsafe\s*充电盒|magsafe|qi2/i;
+  const standardRe = /不支持无线充(?:电)?|配\s*usb(?:\s*[\-]?\s*c)?(?:\s*充电盒|充盒|盒|版本|版|款)?|有线充电盒|有线充电|有线充盒|有线盒|有线版本|有线版|有线款|usb[\s\-]?c\s*充电盒|type[\s\-]?c\s*充电盒|标准版|基础版|普通版|普通款/i;
 
-  const wMatch = cleaned.match(wirelessRe);
-  const yStrictMatch = cleaned.match(wiredStrictRe);
-  const stdMatch = cleaned.match(standardRe);
+  const wMatch = cleanedForWireless.match(wirelessRe);
+  const sMatch = cleaned.match(standardRe);
 
-  if (wMatch && yStrictMatch) {
-    return wMatch.index < yStrictMatch.index ? '无线' : '有线';
+  if (wMatch && sMatch) {
+    return wMatch.index < sMatch.index ? '无线版' : '标准版';
   }
-  if (wMatch) return '无线';
-  if (yStrictMatch || stdMatch) return '有线';
+  if (wMatch) return '无线版';
+  if (sMatch) return '标准版';
   return '';
 }
 
@@ -648,7 +659,7 @@ function compactTitle(title, keyword) {
   return truncateDisplayWidth(s, maxWidth);
 }
 
-function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
+function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap, targetVariant) {
   const seenKey = new Set();
   const matched = [];
 
@@ -679,9 +690,10 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
       articleId
     );
     const variant = detectChargingVariant(title, extraText);
-    const shortDesc = variant === '有线'
-      ? '有线盒'
-      : (variant === '无线' ? '无线盒' : compactTitle(title, keyword));
+    if (targetVariant && variant !== targetVariant) continue;
+    const shortDesc = variant === '标准版'
+      ? '标准版'
+      : (variant === '无线版' ? '无线版' : compactTitle(title, keyword));
 
     matched.push({
       id: String(articleId || url || (mall + '_' + price + '_' + title)),
@@ -729,10 +741,10 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
   const perPlatformItems = [];
   Object.keys(byMall).forEach((mall) => {
     const list = byMall[mall]; // 已按价格升序、同价最新排序
-    const wired = list.find((x) => x.variant === '有线');
-    const wireless = list.find((x) => x.variant === '无线');
-    if (wired || wireless) {
-      if (wired) perPlatformItems.push(wired);
+    const standard = list.find((x) => x.variant === '标准版');
+    const wireless = list.find((x) => x.variant === '无线版');
+    if (standard || wireless) {
+      if (standard) perPlatformItems.push(standard);
       if (wireless) perPlatformItems.push(wireless);
     } else if (list.length > 0) {
       perPlatformItems.push(list[0]);
@@ -951,19 +963,20 @@ function mergeRawRows(existing, incoming) {
   return out;
 }
 
-function getMissingSlotSet(items, cfg) {
+function getMissingSlotSet(items, cfg, slotVariants) {
   const missing = new Set();
   if (!cfg.perPlatform || !cfg.platforms || !cfg.platforms.length) return missing;
+  const activeSlots = Array.isArray(slotVariants) && slotVariants.length ? slotVariants : SLOT_VARIANTS;
   const hit = new Set();
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    if (it.variant === '有线' || it.variant === '无线') {
+    if (activeSlots.indexOf(it.variant) >= 0) {
       hit.add(it.mall + '|' + it.variant);
     }
   }
   for (let pi = 0; pi < cfg.platforms.length; pi++) {
-    for (let vi = 0; vi < SLOT_VARIANTS.length; vi++) {
-      const key = cfg.platforms[pi] + '|' + SLOT_VARIANTS[vi];
+    for (let vi = 0; vi < activeSlots.length; vi++) {
+      const key = cfg.platforms[pi] + '|' + activeSlots[vi];
       if (!hit.has(key)) missing.add(key);
     }
   }
@@ -971,12 +984,16 @@ function getMissingSlotSet(items, cfg) {
 }
 
 async function searchDealsForKeyword(keyword, cfg, nowMs) {
-  const variants = getQueryVariants(keyword);
+  const parsedKw = parseKeywordTarget(keyword);
+  const baseKw = parsedKw.baseKw;
+  const targetVariant = parsedKw.targetVariant;
+  const activeSlots = targetVariant ? [targetVariant] : SLOT_VARIANTS;
+  const variants = getQueryVariants(baseKw);
   if (!variants.length) return { items: [], totalDeals: 0, platformCount: 0 };
 
   let mergedRows = await fetchKeywordRows(variants[0], cfg.policy);
-  let detailMap = await enrichDetailMap(mergedRows, keyword, cfg, nowMs);
-  let result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs, detailMap);
+  let detailMap = await enrichDetailMap(mergedRows, baseKw, cfg, nowMs);
+  let result = filterAndRankWithMeta(mergedRows, baseKw, cfg, nowMs, detailMap, targetVariant);
 
   // 先试原词，若有效命中 <3 条则自动补查空格/紧凑变体并合并去重
   if (result.items.length < MIN_VARIANT_HITS && variants.length > 1) {
@@ -984,9 +1001,9 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
       try {
         const extra = await fetchKeywordRows(variants[i], cfg.policy);
         mergedRows = mergeRawRows(mergedRows, extra);
-        const extraDetail = await enrichDetailMap(mergedRows, keyword, cfg, nowMs);
+        const extraDetail = await enrichDetailMap(mergedRows, baseKw, cfg, nowMs);
         detailMap = Object.assign({}, detailMap, extraDetail);
-        result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs, detailMap);
+        result = filterAndRankWithMeta(mergedRows, baseKw, cfg, nowMs, detailMap, targetVariant);
         if (result.items.length >= MIN_VARIANT_HITS) break;
       } catch (_) {
         // 变体查询失败不阻断已有主结果
@@ -994,20 +1011,27 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
     }
   }
 
-  // 若检测到有线/无线双版本商品且 6 槽位尚有缺失，仅做定向补搜填补缺失槽位（不覆盖首页新鲜好价）
+  // 若检测到标准版/无线版（或关键词已指定版本）且槽位尚有缺失，仅做定向补搜填补缺失槽位（不覆盖首页新鲜好价）
   const hasVariantProduct = cfg.perPlatform && cfg.platforms && cfg.platforms.length > 0
-    && result.items.some((x) => x.variant === '有线' || x.variant === '无线');
+    && (Boolean(targetVariant) || result.items.some((x) => x.variant === '标准版' || x.variant === '无线版'));
   if (hasVariantProduct) {
-    const missingSlots = getMissingSlotSet(result.items, cfg);
+    const missingSlots = getMissingSlotSet(result.items, cfg, activeSlots);
     if (missingSlots.size > 0) {
       const primaryIds = new Set(mergedRows.map((r) => String((r && (r.article_id || r.article_url)) || '')));
       const suppPlans = [{ query: variants[0], offset: FETCH_LIMIT }];
-      const needWired = [...missingSlots].some((k) => k.endsWith('|有线'));
-      const needJdOrPddWired = missingSlots.has('京东|有线') || missingSlots.has('拼多多|有线');
-      const needPdd = missingSlots.has('拼多多|有线') || missingSlots.has('拼多多|无线');
-      const needDy = missingSlots.has('抖音商城|有线') || missingSlots.has('抖音商城|无线');
-      if (needWired) suppPlans.push({ query: `${variants[0]} 有线`, offset: 0 });
-      if (needJdOrPddWired) suppPlans.push({ query: `${variants[0]} USB-C`, offset: 0 });
+      const needStd = [...missingSlots].some((k) => k.endsWith('|标准版'));
+      const needWireless = [...missingSlots].some((k) => k.endsWith('|无线版'));
+      const needJdOrPddStd = missingSlots.has('京东|标准版') || missingSlots.has('拼多多|标准版');
+      const needJdStd = missingSlots.has('京东|标准版');
+      const needJdWireless = missingSlots.has('京东|无线版');
+      const needPdd = missingSlots.has('拼多多|标准版') || missingSlots.has('拼多多|无线版');
+      const needDy = missingSlots.has('抖音商城|标准版') || missingSlots.has('抖音商城|无线版');
+      if (needStd) suppPlans.push({ query: `${variants[0]} 有线`, offset: 0 });
+      if (needStd && targetVariant === '标准版') suppPlans.push({ query: `${variants[0]} 标准版`, offset: 0 });
+      if (needJdStd) suppPlans.push({ query: `${variants[0]} 配USB`, offset: 0 });
+      else if (needJdOrPddStd) suppPlans.push({ query: `${variants[0]} USB-C`, offset: 0 });
+      if (needJdWireless) suppPlans.push({ query: `${variants[0]} 配无线`, offset: 0 });
+      if (needWireless && targetVariant === '无线版') suppPlans.push({ query: `${variants[0]} 无线`, offset: 0 });
       if (needPdd) suppPlans.push({ query: `${variants[0]} 拼多多`, offset: 0 });
       if (needDy) suppPlans.push({ query: `${variants[0]} 抖音`, offset: 0 });
 
@@ -1026,13 +1050,13 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
         return key && !primaryIds.has(key);
       });
       if (onlyNewSuppRows.length > 0) {
-        const suppDetailMap = await enrichDetailMap(onlyNewSuppRows, keyword, cfg, nowMs, missingSlots);
-        const suppResult = filterAndRankWithMeta(onlyNewSuppRows, keyword, cfg, nowMs, suppDetailMap);
+        const suppDetailMap = await enrichDetailMap(onlyNewSuppRows, baseKw, cfg, nowMs, missingSlots);
+        const suppResult = filterAndRankWithMeta(onlyNewSuppRows, baseKw, cfg, nowMs, suppDetailMap, targetVariant);
         const filled = result.items.slice();
-        const filledKeys = new Set(filled.filter((x) => x.variant === '有线' || x.variant === '无线').map((x) => x.mall + '|' + x.variant));
+        const filledKeys = new Set(filled.filter((x) => activeSlots.indexOf(x.variant) >= 0).map((x) => x.mall + '|' + x.variant));
         for (let i = 0; i < suppResult.items.length; i++) {
           const cand = suppResult.items[i];
-          if (cand.variant !== '有线' && cand.variant !== '无线') continue;
+          if (activeSlots.indexOf(cand.variant) < 0) continue;
           const slotKey = cand.mall + '|' + cand.variant;
           if (missingSlots.has(slotKey) && !filledKeys.has(slotKey)) {
             filled.push(Object.assign({}, cand, { fromSupplement: true }));
@@ -1066,6 +1090,8 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
 
   if (single) {
     const kw = kws[0];
+    const parsedKw = parseKeywordTarget(kw);
+    const activeSlots = parsedKw.targetVariant ? [parsedKw.targetVariant] : SLOT_VARIANTS;
     const items = (itemsByKw && itemsByKw[kw]) || [];
     const st = (meta.statsByKw && meta.statsByKw[kw]) || null;
     const totalDeals = st && Number.isFinite(st.totalDeals) ? st.totalDeals : items.length;
@@ -1073,7 +1099,7 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     const target = cfg.targets[0] || 0;
     const hasWhitelist = cfg.platforms && cfg.platforms.length > 0;
     const hasVariantMode = cfg.perPlatform && hasWhitelist
-      && items.some((x) => x.variant === '有线' || x.variant === '无线');
+      && (Boolean(parsedKw.targetVariant) || items.some((x) => x.variant === '标准版' || x.variant === '无线版'));
 
     let showItems = [];
     let totalSlots = 0;
@@ -1082,7 +1108,7 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       const slotMap = {};
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
-        if (it.variant !== '有线' && it.variant !== '无线') continue;
+        if (activeSlots.indexOf(it.variant) < 0) continue;
         const sk = it.mall + '|' + it.variant;
         if (!slotMap[sk]) slotMap[sk] = it;
       }
@@ -1093,8 +1119,8 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       const missingList = [];
       for (let pi = 0; pi < cfg.platforms.length; pi++) {
         const mall = cfg.platforms[pi];
-        for (let vi = 0; vi < SLOT_VARIANTS.length; vi++) {
-          const variant = SLOT_VARIANTS[vi];
+        for (let vi = 0; vi < activeSlots.length; vi++) {
+          const variant = activeSlots[vi];
           if (!slotMap[mall + '|' + variant]) {
             missingList.push({ mall, variant });
           }
@@ -1102,7 +1128,7 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       }
       showItems = matchedList;
       matchedSlots = matchedList.length;
-      totalSlots = cfg.platforms.length * SLOT_VARIANTS.length;
+      totalSlots = cfg.platforms.length * activeSlots.length;
       if (matchedList.length > 0) {
         hasAnyHit = true;
         const lowest = matchedList[0];
@@ -1111,14 +1137,14 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       let rowNo = 1;
       matchedList.forEach((it) => {
         const isOldSupp = it.fromSupplement && it.pubTs > 0 && ((meta.updatedAt || Date.now()) - it.pubTs * 1000) > FRESH_SUPPLEMENT_MS && it.dateLabel;
-        const varLabel = isOldSupp ? `${it.variant}·${it.dateLabel}` : (it.shortDesc || `${it.variant}盒`);
+        const varLabel = isOldSupp ? `${it.variant}·${it.dateLabel}` : (it.shortDesc || it.variant);
         lines.push(`${rowNo}. ${formatMallDisplay(it)} · ¥${formatPrice(it.price)} · ${varLabel}`);
         rowNo++;
       });
       missingList.forEach((ms) => {
         const chLabel = cfg.officialOnly ? (DEFAULT_CHANNEL_LABELS[ms.mall] || '') : '';
         const mallStr = chLabel ? `${ms.mall}(${chLabel})` : ms.mall;
-        lines.push(`${rowNo}. ${mallStr} · ${ms.variant}盒 · 暂无`);
+        lines.push(`${rowNo}. ${mallStr} · ${ms.variant} · 暂无`);
         rowNo++;
       });
     } else {
@@ -1409,7 +1435,7 @@ async function runNotify(cfg, nowMs) {
       const relation = lowest.price < target ? '低于' : '等于';
       const title = `${kw} 好价 · ¥${formatPrice(lowest.price)}`;
       const subtitle = `${formatMallDisplay(lowest)} | ${relation}目标价 ¥${formatPrice(target)}`;
-      const variantText = lowest.variant ? `${lowest.variant}盒` : (lowest.shortDesc || lowest.title);
+      const variantText = lowest.variant ? lowest.variant : (lowest.shortDesc || lowest.title);
       const body = `${variantText}${lowest.dateLabel ? ' · ' + lowest.dateLabel : ''}`;
       sendNotification(title, subtitle, body, lowest.url);
 
