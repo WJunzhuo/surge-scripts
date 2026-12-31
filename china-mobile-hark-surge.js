@@ -1,16 +1,17 @@
 /*
- * 中国移动（Hark 仪表盘 Surge 原生版，单文件四模式）
- * 由 Egern 桌面/锁屏小组件版改写为：Surge 首页信息面板 + 登录/Cookie 自动抓包 + 20 分钟保活
+ * 中国移动（Hark 仪表盘 Surge 原生版，单文件五模式）
+ * 由 Egern 桌面/锁屏小组件版改写为：Surge 首页信息面板 + 登录/Cookie 自动抓包 + 定时保活 + 定时通知播报
  * 已移除原版远程诊断上报逻辑
  *
- * 四种运行模式（通过 module argument 的 mode 参数区分，或按 Surge 运行时全局变量自动识别）：
+ * 五种运行模式（通过 module argument 的 mode 参数区分，或按 Surge 运行时全局变量自动识别）：
  *   1. mode=panel (generic / [Panel]) → Surge 首页信息面板：话费 / 通用流量 / 其他流量 / 语音 / 今日已用 / 日均可用 / 用完预测 / 近 7 天趋势
- *   2. mode=keepalive (cron)         → 每 20 分钟后台保活查询 + 定期主动续期 + 连续 3 次过期才通知
+ *   2. mode=keepalive (cron)         → 定时后台保活查询（默认 12 小时一次）+ 定期主动续期 + 连续过期才通知
  *   3. mode=capture-request          → 在「中国移动」App 登录时捕获加密请求参数（params）、x-qen、Cookie 与请求头
  *   4. mode=capture-response         → 从登录/刷新响应头捕获 Set-Cookie 保鲜
+ *   5. mode=notify (cron)            → 定时主动推送话费 / 流量 / 语音 / 今日已用 / 日均可用 / 预计可用天数通知
  *
  * 支持的 $argument 参数（key=value，用 & 分隔）：
- *   mode            panel | keepalive | capture-request | capture-response
+ *   mode            panel | keepalive | notify | capture-request | capture-response
  *   phone           11 位移动手机号（在本地 Surge 的 argument= 中传入；留空时使用已保存号码）
  *   capture         'true'（默认）/ 'false'（关闭抓包）
  *   capture_notify  'false'（默认，仅首次或过期恢复时提醒）/ 'true'（每次捕获都提醒）
@@ -1210,7 +1211,7 @@ async function handleKeepAlive(ctx) {
     try { await maybeProactiveRenew(ctx); } catch (e) {}
   }
   if (expired && r.stage === 'session') {
-    // 连续 3 次（约 1 小时）都判过期才提醒，避免接口偶发空壳误报
+    // 连续 3 次都判过期才提醒，避免接口偶发空壳误报
     const fails = parseInt(ctx.storage.get('cm_expire_fails') || '0', 10) + 1;
     ctx.storage.set('cm_expire_fails', String(fails));
     const last = parseInt(ctx.storage.get('cm_expire_notify') || '0', 10);
@@ -1224,11 +1225,95 @@ async function handleKeepAlive(ctx) {
   }
 }
 
-/* ==================== 入口：Surge 单文件四模式 ==================== */
+/* ==================== 通知模式（cron） ==================== */
+
+async function handleNotify(ctx) {
+  const title = (ctx.env.CM_TITLE || '中国移动').trim() || '中国移动';
+  const r = await loadData(ctx);
+
+  if (!r.configured) {
+    if (r.reason === 'phone') {
+      dlog('通知跳过：未配置手机号');
+      ctx.notify({ title, subtitle: '缺少手机号', body: '请在模块参数 phone 中填写 11 位移动手机号。' });
+      return;
+    }
+    dlog('通知：尚未捕获登录参数');
+    ctx.notify({
+      title,
+      subtitle: '尚未捕获登录参数',
+      body: '请开启 MITM 并信任 Surge CA 证书，打开「中国移动」App 用短信验证码登录一次即可自动捕获。',
+    });
+    return;
+  }
+
+  if (!r.ds) {
+    const isSession = r.stage === 'session';
+    const subtitle = isSession
+      ? '登录已过期'
+      : r.stage === 'decrypt'
+        ? '解密失败'
+        : r.stage === 'network'
+          ? '网络请求失败'
+          : '查询失败';
+    const body = isSession
+      ? '打开「中国移动」App 停留 10 秒刷新会话即可恢复。'
+      : r.stage === 'decrypt'
+        ? '可能 App 升级了加密算法，请重新打开 App 捕获一次。'
+        : r.stage === 'network'
+          ? '请检查当前网络或代理策略后重试。'
+          : '请打开「中国移动」App 停留 10 秒刷新 Cookie 后再试。';
+    dlog(`通知失败：${subtitle} (${r.stage || 'unknown'})`);
+    ctx.notify({ title, subtitle, body });
+    return;
+  }
+
+  const ds = r.ds;
+  const ins = insights(ctx, ds);
+  const phone = getPhone(ctx);
+  const masked = /^\d{11}$/.test(phone) ? `${phone.slice(0, 3)}****${phone.slice(7)}` : '--';
+
+  if (!r.fromCache && r.stage !== 'session') {
+    ctx.storage.set('cm_expire_notify', '0');
+    ctx.storage.set('cm_expire_fails', '0');
+  }
+
+  const subtitle = ins.lowFee
+    ? `话费不足 · ¥${ds.fee.number}`
+    : r.fromCache
+      ? `话费 ¥${ds.fee.number}（${ds.stale || '缓存'}）`
+      : `话费 ¥${ds.fee.number} · 本月剩 ${ins.daysLeft} 天`;
+
+  const lines = [];
+  let flowLine = `${ds.flow.title || '剩余流量'}：${ds.flow.number}${ds.flow.unit ? ' ' + ds.flow.unit : ''}${fmtPct(ds.flow)}`;
+  if (ds.otherFlow && ds.otherFlow.number && ds.otherFlow.number !== '--') {
+    flowLine += `｜其他：${ds.otherFlow.number}${ds.otherFlow.unit ? ' ' + ds.otherFlow.unit : ''}`;
+  }
+  lines.push(flowLine);
+  lines.push(`剩余语音：${ds.voice.number} ${ds.voice.unit || '分钟'}${fmtPct(ds.voice)}`);
+  if (ins.todayMB != null || ins.dailyMB != null) {
+    lines.push(`今日已用：${fmtMB(ins.todayMB)}｜日均可用：${fmtMB(ins.dailyMB)}`);
+    lines.push(`预测：${ins.forecastText}`);
+  }
+  if (r.fromCache && ds.stale === '登录过期') {
+    lines.push('会话已过期，打开「中国移动」App 停留几秒可恢复');
+  }
+  const updated = ds.updatedAt ? fmtTime(ds.updatedAt) : '--';
+  lines.push(`${masked} · 更新 ${updated}`);
+
+  const body = lines.join('\n');
+  dlog(`通知已推送：${subtitle}`);
+  ctx.notify({
+    title: ins.lowFee ? `${title}（话费不足）` : title,
+    subtitle,
+    body,
+  });
+}
+
+/* ==================== 入口：Surge 单文件五模式 ==================== */
 
 function detectMode(ctx) {
   const m = ctx.env.CM_MODE;
-  if (m === 'capture-request' || m === 'capture-response' || m === 'keepalive' || m === 'panel') {
+  if (m === 'capture-request' || m === 'capture-response' || m === 'keepalive' || m === 'notify' || m === 'panel') {
     return m;
   }
   if (ctx.request && ctx.request.url) {
@@ -1277,13 +1362,19 @@ function detectMode(ctx) {
       return;
     }
 
+    if (mode === 'notify') {
+      await handleNotify(ctx);
+      finish();
+      return;
+    }
+
     const panel = await handlePanel(ctx);
     finish(panel);
   } catch (e) {
     dlog(`未捕获异常 [${mode}]: ${String((e && e.message) || e)}`);
     if (mode === 'capture-request' || mode === 'capture-response') {
       finish({});
-    } else if (mode === 'keepalive') {
+    } else if (mode === 'keepalive' || mode === 'notify') {
       finish();
     } else {
       finish({
