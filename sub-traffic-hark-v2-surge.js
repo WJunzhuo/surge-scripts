@@ -380,6 +380,7 @@ let runMode = 'panel';
   );
 
   const lines = [];
+  const notifyLines = [];
   let worst = 'good';
   let failCount = 0;
 
@@ -389,12 +390,14 @@ let runMode = 'panel';
       failCount += 1;
       worst = 'alert';
       lines.push(`${sub.name}：链接格式无效（需以 http/https 开头）`);
+      notifyLines.push(`${sub.name}：链接无效`);
       continue;
     }
     if (!traffic) {
       failCount += 1;
       worst = 'alert';
       lines.push(formatFailure(sub.name, item));
+      notifyLines.push(`${sub.name}：读取失败`);
       continue;
     }
     if (!traffic.unlimited && !Number.isFinite(traffic.total) && Number.isFinite(traffic.remaining)) {
@@ -412,6 +415,9 @@ let runMode = 'panel';
         : null;
     if (pct != null && pct <= 10) worst = 'alert';
     const parts = [`${sub.name}：剩余 ${fmtBytes(traffic.remaining)}${pct != null ? ` (${pct}%)` : ''}`];
+    notifyLines.push(
+      traffic.unlimited ? `${sub.name}：不限量` : `${sub.name}：剩余 ${fmtBytes(traffic.remaining)}`
+    );
     if (Number.isFinite(traffic.used)) parts.push(`已用 ${fmtBytes(traffic.used)}`);
     const today = todayUsed(sub.url, traffic, now);
     if (today != null) parts.push(`今日 ${fmtBytes(today)}`);
@@ -441,12 +447,10 @@ let runMode = 'panel';
       ? '全部读取失败'
       : failCount > 0
         ? `成功 ${subs.length - failCount} · 失败 ${failCount}`
-        : worst === 'alert'
-          ? `共 ${subs.length} 个订阅 · 请留意余量或到期`
-          : `共 ${subs.length} 个订阅 · 全部正常`;
+        : '';
   finishWithMode(runMode, {
     title: panelTitle,
-    content: lines.join('\n'),
+    content: runMode === 'notify' ? notifyLines.join('\n') : lines.join('\n'),
     style: worst,
     icon: worst === 'error' ? 'exclamationmark.triangle.fill' : 'chart.pie.fill',
     'icon-color': iconColor,
