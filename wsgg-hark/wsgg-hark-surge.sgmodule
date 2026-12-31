@@ -4,8 +4,8 @@
 #!version=1.0.0
 #!date=2026-12-31
 #!system=ios
-#!arguments=SGCC_USERNAME,SGCC_PASSWORD,SGCC_SMS:"",SGCC_ACCOUNT:"",SGCC_REGION:北京,SGCC_POLICY:DIRECT,SGCC_CHANNEL:auto,SGCC_REFRESH:6,WIDGET_TITLE:网上国网,NOTIFY_ON_ERROR:true
-#!arguments-desc=SGCC_USERNAME: 网上国网 App 登录手机号（必填）；SGCC_PASSWORD: 网上国网 App 登录密码（必填，支持含 &/=/%/#/! 等特殊字符，原样传入勿编码）；SGCC_SMS: 首次新设备登录提示需要验证时填写 6 位短信验证码，保存后刷新；SGCC_ACCOUNT: 多户号时填完整户号、尾号或 #2 表示第 2 个，留空显示第 1 个；SGCC_REGION: 所在省份（如 北京、上海、浙江、广东 等 31 省），阶梯电价与分界自动切换；SGCC_POLICY: 国网请求策略，默认 DIRECT；SGCC_CHANNEL: 取数通道（auto=先 App 限流切网页 / app=仅 App / web=仅网页）；SGCC_REFRESH: 刷新间隔小时（默认 6，建议 6/12/24）；WIDGET_TITLE: 面板与通知标题，默认「网上国网」；NOTIFY_ON_ERROR: 定时刷新遇到需短信验证码或账号密码错误时是否推送一次提醒（true/false）。另支持手动传入 MODE=panel|refresh|notify。
+#!arguments=国网手机号,国网密码,短信验证码:"",户号:"",省份:北京,请求策略:DIRECT,取数通道:auto,刷新间隔小时:6,面板标题:网上国网,异常提醒:true
+#!arguments-desc=国网手机号：网上国网 App 登录手机号（必填）\n国网密码：网上国网 App 登录密码（必填，支持含 &/=/%/#/! 等特殊字符，原样传入勿编码）\n短信验证码：首次新设备登录提示验证时填写 6 位验证码（可选，日常留空）\n户号：多户号时填完整户号、尾号或 #2 表示第 2 个（可选，留空显示第 1 个）\n省份：所在省份，如 北京、上海、浙江、广东、河南 等 31 省（默认 北京）\n请求策略：国网接口请求策略（默认 DIRECT）\n取数通道：auto（先 App 限流切网页）/ app（仅 App）/ web（仅网页）（默认 auto）\n刷新间隔小时：缓存刷新间隔小时数（默认 6，建议 6/12/24）\n面板标题：面板与通知标题（默认 网上国网）\n异常提醒：定时刷新遇短信验证或账密错误时推送一次提醒（true/false，默认 true）\n另支持手动传入 MODE=panel|refresh|notify
 
 # 说明：
 # 1. 参数分隔符统一使用 #@#（如 SGCC_USERNAME=手机号#@#SGCC_PASSWORD=密码#@#MODE=panel），避免密码中的 &、=、%、# 破坏解析。
@@ -14,14 +14,14 @@
 # 4. 协议与设备令牌算法移植自 stevenjoezhang/hass-state-grid（MIT License）；原版样式思路参考 Hark 项目，已重构为 Surge 原生 Panel / Cron / Notify 模式。
 
 [Panel]
-WsggHark = title="{{{WIDGET_TITLE}}}",content="等待首次刷新（点击手动更新）",style=info,script-name=WsggHarkPanel,update-interval=21600
+WsggHark = title="{{{面板标题}}}",content="等待首次刷新（点击手动更新）",style=info,script-name=WsggHarkPanel,update-interval=21600
 
 [Script]
 # 1. 首页信息面板（优先读缓存秒开，未缓存或超过 SGCC_REFRESH 间隔时拉取）
-WsggHarkPanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=panel"
+WsggHarkPanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{国网手机号}}}#@#SGCC_PASSWORD={{{国网密码}}}#@#SGCC_SMS={{{短信验证码}}}#@#SGCC_ACCOUNT={{{户号}}}#@#SGCC_REGION={{{省份}}}#@#SGCC_POLICY={{{请求策略}}}#@#SGCC_CHANNEL={{{取数通道}}}#@#SGCC_REFRESH={{{刷新间隔小时}}}#@#WIDGET_TITLE={{{面板标题}}}#@#NOTIFY_ON_ERROR={{{异常提醒}}}#@#MODE=panel"
 
 # 2. 定时静默刷新缓存（每 6 小时检查一次，严格遵循 SGCC_REFRESH 间隔与错误退避；遇短信验证码/账密错误发送一次友好提醒）
-WsggHarkRefresh = type=cron,cronexp="17 */6 * * *",wake-system=false,timeout=90,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=refresh"
+WsggHarkRefresh = type=cron,cronexp="17 */6 * * *",wake-system=false,timeout=90,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{国网手机号}}}#@#SGCC_PASSWORD={{{国网密码}}}#@#SGCC_SMS={{{短信验证码}}}#@#SGCC_ACCOUNT={{{户号}}}#@#SGCC_REGION={{{省份}}}#@#SGCC_POLICY={{{请求策略}}}#@#SGCC_CHANNEL={{{取数通道}}}#@#SGCC_REFRESH={{{刷新间隔小时}}}#@#WIDGET_TITLE={{{面板标题}}}#@#NOTIFY_ON_ERROR={{{异常提醒}}}#@#MODE=refresh"
 
 # 3. 可选：定时推送精简余额与用电通知（取消注释即可启用，示例为每天 09:00 北京时间）
-# WsggHarkNotify = type=cron,cronexp="0 9 * * *",wake-system=false,timeout=60,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=notify"
+# WsggHarkNotify = type=cron,cronexp="0 9 * * *",wake-system=false,timeout=60,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{国网手机号}}}#@#SGCC_PASSWORD={{{国网密码}}}#@#SGCC_SMS={{{短信验证码}}}#@#SGCC_ACCOUNT={{{户号}}}#@#SGCC_REGION={{{省份}}}#@#SGCC_POLICY={{{请求策略}}}#@#SGCC_CHANNEL={{{取数通道}}}#@#SGCC_REFRESH={{{刷新间隔小时}}}#@#WIDGET_TITLE={{{面板标题}}}#@#NOTIFY_ON_ERROR={{{异常提醒}}}#@#MODE=notify"

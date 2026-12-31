@@ -4,18 +4,18 @@
 #!version=1.0.0
 #!date=2026-12-31
 #!system=ios
-#!arguments=OIL_REGION:海口,OIL_NOTIFY:true,OIL_POLICY:DIRECT,OIL_TITLE:"",NOTIFY_ON_ERROR:true
-#!arguments-desc=OIL_REGION: 城市或省份（支持“省份-城市”如广东-深圳、“省市连写”如四川成都、单填城市名如海口或省份名如北京；留空默认海口）。OIL_NOTIFY: 是否开启调价提醒（true/false，默认 true，距调价 3 天内且预测涨跌≥50元/吨时推送，同一轮同一预测只发一次）。OIL_POLICY: 请求策略（默认 DIRECT 直连，避免国内油价站点拒绝代理 IP）。OIL_TITLE: 自定义面板与周通知标题，留空自动使用城市名。NOTIFY_ON_ERROR: 周通知拉取失败时是否发送提示（默认 true）。
+#!arguments=城市或省份:海口,调价提醒:true,请求策略:DIRECT,面板标题:"",失败提醒:true
+#!arguments-desc=城市或省份：支持 广东-深圳、四川成都、海口、北京 等写法（默认 海口）\n调价提醒：距调价 3 天内且预测涨跌≥50元/吨时推送，同轮同预测只发一次（true/false，默认 true）\n请求策略：国内油价站点请求策略（默认 DIRECT，避免被代理 IP 拦截）\n面板标题：自定义面板与周通知标题（可选，留空自动使用城市名）\n失败提醒：周通知拉取失败时是否发送提示（true/false，默认 true）
 
 [Panel]
 OilPrice = title="油价",content="点击刷新获取油价",style=info,script-name=OilPricePanel,update-interval=21600
 
 [Script]
 # 1. 首页信息面板（generic，每 6 小时自动刷新，同时去重检查调价提醒）
-OilPricePanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION={{{OIL_REGION}}}#@#OIL_NOTIFY={{{OIL_NOTIFY}}}#@#OIL_POLICY={{{OIL_POLICY}}}#@#OIL_TITLE={{{OIL_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=panel"
+OilPricePanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION={{{城市或省份}}}#@#OIL_NOTIFY={{{调价提醒}}}#@#OIL_POLICY={{{请求策略}}}#@#OIL_TITLE={{{面板标题}}}#@#NOTIFY_ON_ERROR={{{失败提醒}}}#@#MODE=panel"
 
 # 2. 调价提醒检查：每天 09:30 检查一次，仅在距调价 3 天内且预测变化时推送
-OilAdjustNotify = type=cron,cronexp="30 9 * * *",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION={{{OIL_REGION}}}#@#OIL_NOTIFY={{{OIL_NOTIFY}}}#@#OIL_POLICY={{{OIL_POLICY}}}#@#OIL_TITLE={{{OIL_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=adjust"
+OilAdjustNotify = type=cron,cronexp="30 9 * * *",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION={{{城市或省份}}}#@#OIL_NOTIFY={{{调价提醒}}}#@#OIL_POLICY={{{请求策略}}}#@#OIL_TITLE={{{面板标题}}}#@#NOTIFY_ON_ERROR={{{失败提醒}}}#@#MODE=adjust"
 
 # 3. 每周油价简洁通知：每周日 20:00 推送当前 92 和 95 号油价
-OilWeeklyNotify = type=cron,cronexp="0 20 * * 0",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION={{{OIL_REGION}}}#@#OIL_NOTIFY={{{OIL_NOTIFY}}}#@#OIL_POLICY={{{OIL_POLICY}}}#@#OIL_TITLE={{{OIL_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=weekly"
+OilWeeklyNotify = type=cron,cronexp="0 20 * * 0",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION={{{城市或省份}}}#@#OIL_NOTIFY={{{调价提醒}}}#@#OIL_POLICY={{{请求策略}}}#@#OIL_TITLE={{{面板标题}}}#@#NOTIFY_ON_ERROR={{{失败提醒}}}#@#MODE=weekly"
