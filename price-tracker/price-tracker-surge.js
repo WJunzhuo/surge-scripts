@@ -1,0 +1,916 @@
+// 全网商品比价与追踪 — Surge 原生 Panel + Cron 脚本
+// 数据源：什么值得买移动端好价列表接口（免登录、零 API Key）
+// 隐私说明：无遥测、无广告、无上报，所有缓存与提醒去重状态仅保存在本机 $persistentStore。
+// 参数由 .sgmodule 的 #!arguments 传入，格式 KEY=value 以 #@# 分隔。
+
+'use strict';
+
+const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
+const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
+const CACHE_KEY = 'price_tracker_cache_v1';
+const NOTIFY_KEY = 'price_tracker_notify_v1';
+const MAX_KEYWORDS = 3;
+const MAX_LIMIT = 8;
+const DEFAULT_LIMIT = 5;
+const DEFAULT_REFRESH_HOURS = 6;
+const MANUAL_DEBOUNCE_MS = 15000;
+const REQUEST_TIMEOUT_SEC = 10;
+const MIN_VARIANT_HITS = 3;
+const FETCH_LIMIT = 50;
+
+// 内置数码配件过滤词（仅当用户追踪词本身不包含对应词时才过滤）
+const ACCESSORY_WORDS = [
+  '保护壳', '手机壳', '保护套', '耳塞', '耳罩',
+  '挂绳', '防丢绳', '支架', '底座', '收纳',
+  '贴膜', '防尘贴', '清洁笔', '充电线', '数据线',
+  '转接线', '转接头', '壳', '膜', '套',
+];
+
+// 若用户追踪词明显在查配件/充电外设，则不按“数码配件”类目过滤
+const ACCESSORY_INTENT_HINTS = ACCESSORY_WORDS.concat([
+  '充电器', '充电头', '快充头', '快充', '氮化镓', '电源',
+  '插排', '扩展坞', '拓展坞', '读卡器', '移动电源', '充电宝',
+  '配件', '耳机套', '耳机壳', '线',
+]);
+
+const ACCESSORY_CATEGORY_NAMES = ['数码配件', '手机配件', '电脑配件', '耳机配件', '影音配件'];
+
+const MALL_ALIAS = {
+  '天猫精选': '天猫',
+  '天猫国际官方直营': '天猫国际',
+  '京东国际': '京东国际',
+  '抖音商城': '抖音',
+  '苏宁易购': '苏宁',
+  '亚马逊海外购': '亚马逊',
+  '拼多多百亿补贴': '拼多多',
+};
+
+let doneCalled = false;
+function safeDone(payload) {
+  if (doneCalled) return;
+  doneCalled = true;
+  if (typeof $done === 'function') {
+    if (payload === undefined) $done();
+    else $done(payload);
+  }
+}
+
+/* ==================== 参数解析与工具 ==================== */
+
+function stripQuotes(val) {
+  let s = val == null ? '' : String(val).trim();
+  if (s.length >= 2) {
+    const first = s[0];
+    const last = s[s.length - 1];
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      s = s.slice(1, -1).trim();
+    }
+  }
+  return s;
+}
+
+function parseArgs() {
+  const env = {};
+  if (typeof $argument === 'undefined' || $argument == null) return env;
+  if (typeof $argument === 'object') {
+    Object.keys($argument).forEach((k) => {
+      env[String(k).trim()] = stripQuotes($argument[k]);
+    });
+    return env;
+  }
+  const raw = String($argument);
+  if (!raw.trim()) return env;
+  const parts = raw.indexOf('#@#') >= 0 ? raw.split('#@#') : raw.split('&');
+  parts.forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx <= 0) return;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1);
+    env[key] = stripQuotes(val);
+  });
+  return env;
+}
+
+function parseBool(val, defaultVal) {
+  const s = String(val == null ? '' : val).trim().toLowerCase();
+  if (!s) return Boolean(defaultVal);
+  if (s === 'true' || s === '1' || s === 'yes' || s === 'on' || s === '是' || s === '开') return true;
+  if (s === 'false' || s === '0' || s === 'no' || s === 'off' || s === '否' || s === '关') return false;
+  return Boolean(defaultVal);
+}
+
+function parseNumber(val, defaultVal) {
+  const s = String(val == null ? '' : val).replace(/[,，\s¥￥元]/g, '');
+  if (!s) return defaultVal;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : defaultVal;
+}
+
+function splitList(raw) {
+  if (!raw) return [];
+  return String(raw)
+    .split(/[,，;；]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parseConfig(env) {
+  const mode = (String(env.MODE || 'panel').trim().toLowerCase() === 'notify') ? 'notify' : 'panel';
+  const rawKeywords = splitList(env.KEYWORDS || 'AirPods 5');
+  const seenKw = new Set();
+  const keywords = [];
+  rawKeywords.forEach((kw) => {
+    const norm = normalizeCompact(kw);
+    if (!norm || seenKw.has(norm)) return;
+    seenKw.add(norm);
+    if (keywords.length < MAX_KEYWORDS) keywords.push(kw);
+  });
+
+  const rawTargets = splitList(env.TARGET_PRICES || '0');
+  const targets = keywords.map((_, i) => {
+    const t = i < rawTargets.length ? parseNumber(rawTargets[i], 0) : 0;
+    return t > 0 ? t : 0;
+  });
+
+  const excludeWords = splitList(env.EXCLUDE_WORDS || '').map((w) => w.toLowerCase());
+  const minPrice = Math.max(0, parseNumber(env.MIN_PRICE, 0));
+  const limitRaw = Math.round(parseNumber(env.LIMIT, DEFAULT_LIMIT));
+  const limit = Math.max(1, Math.min(MAX_LIMIT, limitRaw || DEFAULT_LIMIT));
+  const refreshRaw = parseNumber(env.REFRESH_HOURS, DEFAULT_REFRESH_HOURS);
+  const refreshHours = Math.max(0, Math.min(168, Number.isFinite(refreshRaw) ? refreshRaw : DEFAULT_REFRESH_HOURS));
+  const title = String(env.TITLE || '全网比价').trim() || '全网比价';
+  const notifyEnabled = parseBool(env.NOTIFY_ENABLED, true);
+  const policy = String(env.POLICY || 'DIRECT').trim();
+
+  return {
+    mode,
+    keywords,
+    targets,
+    excludeWords,
+    minPrice,
+    limit,
+    refreshHours,
+    title,
+    notifyEnabled,
+    policy,
+  };
+}
+
+function buildCacheFingerprint(cfg) {
+  return JSON.stringify({
+    k: cfg.keywords.map(normalizeCompact),
+    e: cfg.excludeWords.slice().sort(),
+    m: cfg.minPrice,
+  });
+}
+
+function isManualButtonTrigger() {
+  try {
+    if (typeof $trigger !== 'undefined' && $trigger === 'button') return true;
+    if (typeof $input !== 'undefined' && $input && $input.$trigger === 'button') return true;
+  } catch (_) {}
+  return false;
+}
+
+/* ==================== 存储与时间 ==================== */
+
+function readStoreJSON(key, fallback) {
+  try {
+    if (typeof $persistentStore === 'undefined') return fallback;
+    const raw = $persistentStore.read(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeStoreJSON(key, obj) {
+  try {
+    if (typeof $persistentStore === 'undefined') return false;
+    return $persistentStore.write(JSON.stringify(obj), key);
+  } catch (_) {
+    return false;
+  }
+}
+
+function bjParts(tsMs) {
+  const d = new Date(tsMs + 8 * 3600 * 1000);
+  const pad = (n) => (n < 10 ? '0' + n : String(n));
+  return {
+    year: d.getUTCFullYear(),
+    month: pad(d.getUTCMonth() + 1),
+    day: pad(d.getUTCDate()),
+    hour: pad(d.getUTCHours()),
+    minute: pad(d.getUTCMinutes()),
+    dateStr: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+    mmdd: `${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+    hhmm: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+  };
+}
+
+function formatItemDate(row, nowMs) {
+  const pub = Number(row && row.publish_date_lt);
+  if (Number.isFinite(pub) && pub > 1000000000) {
+    return bjParts(pub * 1000).mmdd;
+  }
+  const ad = String((row && row.article_date) || '').trim();
+  if (/^\d{1,2}-\d{1,2}$/.test(ad)) return ad;
+  if (/^\d{1,2}:\d{2}$/.test(ad)) return bjParts(nowMs).mmdd;
+  return '';
+}
+
+function formatPrice(n) {
+  if (!Number.isFinite(n)) return '0';
+  if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+  return n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+/* ==================== 标准化、匹配与过滤 ==================== */
+
+function normalizeCompact(str) {
+  return String(str || '').toLowerCase().replace(/\s+/g, '');
+}
+
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getQueryVariants(keyword) {
+  const primary = String(keyword || '').trim();
+  const variants = [];
+  if (!primary) return variants;
+  variants.push(primary);
+
+  const spaced = primary
+    .replace(/([a-zA-Z])(\d)/g, '$1 $2')
+    .replace(/(\d)([a-zA-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (spaced && spaced.toLowerCase() !== primary.toLowerCase()) {
+    variants.push(spaced);
+  }
+
+  const compact = primary
+    .replace(/([a-zA-Z])\s+(\d)/g, '$1$2')
+    .replace(/(\d)\s+([a-zA-Z])/g, '$1$2')
+    .trim();
+  if (compact && compact.toLowerCase() !== primary.toLowerCase() && variants.indexOf(compact) === -1) {
+    variants.push(compact);
+  }
+  return variants;
+}
+
+function tokenizeKeyword(keyword) {
+  const rawPieces = String(keyword || '')
+    .toLowerCase()
+    .split(/[\s_\-\/\\]+/)
+    .filter(Boolean);
+  const tokens = [];
+  rawPieces.forEach((piece) => {
+    const parts = piece.match(/[a-z]+|\d+|[^\x00-\x7f]+/g);
+    if (parts) {
+      parts.forEach((p) => {
+        if (p) tokens.push(p);
+      });
+    }
+  });
+  return tokens;
+}
+
+function matchTokenWithBoundary(lowerTitle, token) {
+  if (/^\d+$/.test(token)) {
+    const re = new RegExp('(^|[^0-9])' + escapeRegex(token) + '([^0-9]|$)');
+    return re.test(lowerTitle);
+  }
+  if (/^[a-z]+$/.test(token)) {
+    const re = new RegExp('(^|[^a-z])' + escapeRegex(token) + '([^a-z]|$)');
+    return re.test(lowerTitle);
+  }
+  return lowerTitle.indexOf(token) >= 0;
+}
+
+function matchesKeywordModel(title, keyword) {
+  const rawTitle = String(title || '').trim();
+  if (!rawTitle) return false;
+  const lowerTitle = rawTitle.toLowerCase();
+  const tokens = tokenizeKeyword(keyword);
+  if (!tokens.length) return false;
+
+  for (let i = 0; i < tokens.length; i++) {
+    if (!matchTokenWithBoundary(lowerTitle, tokens[i])) return false;
+  }
+
+  // 对“英文词 + 数字”的型号对（如 AirPods + 5、iPhone + 17、XM + 6）要求相邻，
+  // 防止把 AirPods Pro 3 / AirPods 4 混进 AirPods 3 / AirPods 5。
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const a = tokens[i];
+    const b = tokens[i + 1];
+    if (/^[a-z]+$/.test(a) && /^\d+$/.test(b)) {
+      const pairRe = new RegExp('(^|[^a-z])' + escapeRegex(a) + '[\\s_\\-]*' + escapeRegex(b) + '([^0-9]|$)');
+      if (!pairRe.test(lowerTitle)) return false;
+    }
+  }
+  return true;
+}
+
+function isAccessoryRow(row, keyword) {
+  const title = String((row && row.article_title) || '');
+  const lowerTitle = title.toLowerCase();
+  const lowerKw = normalizeCompact(keyword);
+
+  // 如果用户本身就在搜配件/充电器，直接放行
+  const kwWantsAccessory = ACCESSORY_INTENT_HINTS.some((w) => lowerKw.indexOf(normalizeCompact(w)) >= 0);
+
+  // 1) 类目判断：如 电脑数码>数码配件>保护壳/数据线/充电器
+  if (!kwWantsAccessory && Array.isArray(row && row.article_category)) {
+    const catTitles = row.article_category
+      .map((c) => (c && (c.title || c.name)) || '')
+      .filter(Boolean);
+    if (catTitles.some((t) => ACCESSORY_CATEGORY_NAMES.indexOf(t) >= 0)) {
+      return true;
+    }
+  }
+
+  // 2) 标题配件词判断：先把“含收纳套/送挂绳/赠保护壳”等主机赠品短语抹掉后再检查，避免误杀正品套装
+  const bundlePattern = /(?:含|送|赠|附赠|附送|加赠|搭配|配)\s*(?:透明|硅胶|防摔|便携|原装|皮质|软|硬|磁吸|全包){0,3}(?:保护壳|手机壳|保护套|耳机套|耳机壳|收纳套|收纳袋|收纳包|收纳盒|挂绳|防丢绳|耳塞|耳罩|贴膜|防尘贴|清洁笔|充电线|数据线|支架|底座|壳|膜|套)/gi;
+  const cleanedTitle = lowerTitle.replace(bundlePattern, '');
+
+  for (let i = 0; i < ACCESSORY_WORDS.length; i++) {
+    const word = ACCESSORY_WORDS[i];
+    if (lowerKw.indexOf(word) >= 0) continue;
+    if (cleanedTitle.indexOf(word) >= 0) return true;
+  }
+  return false;
+}
+
+function isExpiredOrSoldOut(row) {
+  if (!row || typeof row !== 'object') return true;
+  if (String(row.article_is_timeout || '').trim() !== '') return true;
+  if (String(row.article_is_sold_out || '').trim() !== '') return true;
+  const stockStatus = String(row.stock_status == null ? '0' : row.stock_status).trim();
+  if (stockStatus !== '' && stockStatus !== '0') return true;
+
+  const statusText = [
+    row.article_status_name || '',
+    row.stock_status_name || '',
+  ].join('|');
+  if (/(过期|售罄|已售罄|无货|已失效|下架)/.test(statusText)) return true;
+
+  const priceText = String(row.article_price || '');
+  if (/(过期|售罄|已售罄|无货|已失效|下架)\s*\|/.test(priceText)) return true;
+  return false;
+}
+
+function isValidDealChannel(row) {
+  const ch = String((row && row.article_channel_id) || '').trim();
+  if (ch !== '1' && ch !== '2') return false;
+  const url = String((row && row.article_url) || '').toLowerCase();
+  if (url.indexOf('post.smzdm.com') >= 0) return false;
+  if (String((row && row.article_tag) || '').trim() === '原创') return false;
+  return true;
+}
+
+function parsePrice(priceRaw) {
+  if (priceRaw == null) return null;
+  const raw = String(priceRaw).trim();
+  if (!raw) return null;
+  if (raw[0] === '#') return null;
+  if (/(过期|售罄|已售罄|无货|已失效|下架)\s*\|/.test(raw)) return null;
+
+  // 只解析主价格段（去掉括号内的券/淘金币说明）
+  const mainPart = raw.split(/[（(]/)[0].trim();
+  if (!mainPart) return null;
+  if (/^(?:满|直降|立减|降|减|返|赠|最高|至高|每满)/.test(mainPart)) return null;
+  if (/[折%]/.test(mainPart) && !/(?:¥|￥|元)/.test(mainPart)) return null;
+
+  const m = mainPart.match(/^(?:¥|￥|RMB\s*)?(\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:元|块)?(?:\s*起|\s*包邮|\s*到手|\s*好价)?$/i);
+  if (!m) return null;
+  const num = Number(m[1].replace(/,/g, ''));
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return num;
+}
+
+function matchesUserExclude(row, excludeWords) {
+  if (!excludeWords || !excludeWords.length) return false;
+  const hay = (String((row && row.article_title) || '') + ' ' + String((row && row.article_mall) || '')).toLowerCase();
+  for (let i = 0; i < excludeWords.length; i++) {
+    if (excludeWords[i] && hay.indexOf(excludeWords[i]) >= 0) return true;
+  }
+  return false;
+}
+
+function formatMallName(mall) {
+  const m = String(mall || '').trim();
+  if (!m) return '未知平台';
+  return MALL_ALIAS[m] || m;
+}
+
+function compactTitle(title, keyword) {
+  let s = String(title || '').trim();
+  // 去掉移动端前缀
+  s = s.replace(/^移动端[：:]\s*/, '');
+  // 去掉关键词本身（允许空格）
+  const tokens = tokenizeKeyword(keyword);
+  if (tokens.length >= 2) {
+    const kwPattern = tokens.map(escapeRegex).join('[\\s_\\-]*') + '(?:\\s*代)?';
+    const stripped = s.replace(new RegExp(kwPattern, 'ig'), ' ');
+    if (stripped.replace(/\s+/g, '').length >= 2) s = stripped;
+  } else if (keyword) {
+    const stripped = s.replace(new RegExp(escapeRegex(keyword) + '(?:\\s*代)?', 'ig'), ' ');
+    if (stripped.replace(/\s+/g, '').length >= 2) s = stripped;
+  }
+  // 精简常见冗余词
+  s = s
+    .replace(/Apple\s*\/\s*苹果|苹果|Apple/gi, '')
+    .replace(/支持主动降噪/g, '降噪')
+    .replace(/主动降噪/g, '降噪')
+    .replace(/无线蓝牙耳机|蓝牙无线耳机|真无线蓝牙耳机|蓝牙耳机|头戴式蓝牙耳机/g, '')
+    .replace(/官方标配|白色|搭配/g, '')
+    .replace(/配(?=(?:无线|有线|USB|MagSafe))/gi, '')
+    .replace(/[（）()【】\[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!s) s = String(title || '').trim();
+  // 控制单行显示长度（适配 iPhone 面板宽度）
+  const chars = Array.from(s);
+  if (chars.length > 14) {
+    s = chars.slice(0, 13).join('') + '…';
+  }
+  return s;
+}
+
+function filterAndRankRows(rows, keyword, cfg, nowMs) {
+  const seenKey = new Set();
+  const matched = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!isValidDealChannel(row)) continue;
+    if (isExpiredOrSoldOut(row)) continue;
+
+    const title = String(row.article_title || '').trim();
+    if (!title) continue;
+    if (!matchesKeywordModel(title, keyword)) continue;
+    if (isAccessoryRow(row, keyword)) continue;
+    if (matchesUserExclude(row, cfg.excludeWords)) continue;
+
+    const price = parsePrice(row.article_price);
+    if (price == null || price < cfg.minPrice) continue;
+
+    const mall = formatMallName(row.article_mall);
+    const pubTs = Number(row.publish_date_lt) || 0;
+    const url = String(row.article_url || '').trim();
+    const shortDesc = compactTitle(title, keyword);
+
+    matched.push({
+      id: String(row.article_id || url || (mall + '_' + price + '_' + title)),
+      mall,
+      price,
+      priceRaw: String(row.article_price || '').trim(),
+      title,
+      shortDesc,
+      url,
+      pubTs,
+      dateLabel: formatItemDate(row, nowMs),
+    });
+  }
+
+  // 先按更新时间倒序，同平台同价同简化标题去重时保留最新一条
+  matched.sort((a, b) => b.pubTs - a.pubTs);
+  const deduped = [];
+  for (let i = 0; i < matched.length; i++) {
+    const it = matched[i];
+    const canon = it.shortDesc.toLowerCase().split(/\s+/).filter(Boolean).sort().join('');
+    const k = it.mall + '|' + formatPrice(it.price) + '|' + canon;
+    if (seenKey.has(k)) continue;
+    seenKey.add(k);
+    deduped.push(it);
+  }
+
+  // 严格按价格升序（最低价在前），同价按发布时间倒序
+  deduped.sort((a, b) => {
+    if (a.price !== b.price) return a.price - b.price;
+    return b.pubTs - a.pubTs;
+  });
+
+  return deduped;
+}
+
+/* ==================== 网络请求 ==================== */
+
+function httpGetJson(url, policy) {
+  const req = {
+    url,
+    timeout: REQUEST_TIMEOUT_SEC,
+    headers: {
+      'User-Agent': SMZDM_UA,
+      Accept: 'application/json',
+    },
+  };
+  if (policy) req.policy = policy;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('请求超时'));
+    }, (REQUEST_TIMEOUT_SEC + 2) * 1000);
+
+    try {
+      $httpClient.get(req, (err, resp, body) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (err) {
+          reject(new Error(String(err)));
+          return;
+        }
+        const status = Number((resp && resp.status) || 0);
+        if (status < 200 || status >= 300) {
+          reject(new Error('HTTP ' + (status || 'ERR')));
+          return;
+        }
+        try {
+          resolve(JSON.parse(body));
+        } catch (_) {
+          reject(new Error('返回数据非有效 JSON'));
+        }
+      });
+    } catch (e) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(e);
+    }
+  });
+}
+
+async function fetchKeywordRows(query, policy) {
+  const url = `${SMZDM_API_BASE}?keyword=${encodeURIComponent(query)}&order=time&limit=${FETCH_LIMIT}&offset=0`;
+  const json = await httpGetJson(url, policy);
+  const rows = json && json.data && Array.isArray(json.data.rows) ? json.data.rows : null;
+  if (!rows) {
+    throw new Error('接口结构异常');
+  }
+  return rows;
+}
+
+function mergeRawRows(existing, incoming) {
+  const seen = new Set();
+  const out = [];
+  const push = (row) => {
+    if (!row || typeof row !== 'object') return;
+    const key = String(row.article_id || row.article_url || '');
+    if (key && seen.has(key)) return;
+    if (key) seen.add(key);
+    out.push(row);
+  };
+  existing.forEach(push);
+  incoming.forEach(push);
+  return out;
+}
+
+async function searchDealsForKeyword(keyword, cfg, nowMs) {
+  const variants = getQueryVariants(keyword);
+  if (!variants.length) return [];
+
+  let mergedRows = await fetchKeywordRows(variants[0], cfg.policy);
+  let ranked = filterAndRankRows(mergedRows, keyword, cfg, nowMs);
+
+  // 先试原词，若有效命中 <3 条则自动补查空格/紧凑变体并合并去重
+  if (ranked.length < MIN_VARIANT_HITS && variants.length > 1) {
+    for (let i = 1; i < variants.length; i++) {
+      try {
+        const extra = await fetchKeywordRows(variants[i], cfg.policy);
+        mergedRows = mergeRawRows(mergedRows, extra);
+        ranked = filterAndRankRows(mergedRows, keyword, cfg, nowMs);
+        if (ranked.length >= MIN_VARIANT_HITS) break;
+      } catch (_) {
+        // 变体查询失败不阻断已有主结果
+      }
+    }
+  }
+  return ranked;
+}
+
+/* ==================== 面板与通知渲染 ==================== */
+
+function buildPanelOutput(cfg, itemsByKw, meta) {
+  const kws = cfg.keywords;
+  const nowParts = bjParts(meta.updatedAt || Date.now());
+  const single = kws.length === 1;
+  const lines = [];
+  let hasAnyHit = false;
+  let anyTargetHit = false;
+
+  if (single) {
+    const kw = kws[0];
+    const items = (itemsByKw && itemsByKw[kw]) || [];
+    const target = cfg.targets[0] || 0;
+    const showItems = items.slice(0, cfg.limit);
+
+    if (showItems.length > 0) {
+      hasAnyHit = true;
+      const lowest = showItems[0];
+      if (target > 0 && lowest.price <= target) anyTargetHit = true;
+      showItems.forEach((it, idx) => {
+        const parts = [`${idx + 1}. ${it.mall}`, `¥${formatPrice(it.price)}`];
+        if (it.shortDesc) parts.push(it.shortDesc);
+        if (it.dateLabel) parts.push(it.dateLabel);
+        lines.push(parts.join(' · '));
+      });
+    } else {
+      lines.push(`未找到符合条件的「${kw}」在售好价`);
+      if (cfg.minPrice > 0 || cfg.excludeWords.length) {
+        lines.push(`当前过滤：最低价≥¥${formatPrice(cfg.minPrice)}${cfg.excludeWords.length ? ' · 排除 ' + cfg.excludeWords.join('/') : ''}`);
+      }
+    }
+
+    const panelTitle = hasAnyHit
+      ? `${cfg.title} · ${kw} 最低 ¥${formatPrice(showItems[0].price)}`
+      : `${cfg.title} · ${kw}`;
+
+    let footer = `更新 ${nowParts.hhmm}`;
+    if (target > 0) footer += ` · 目标 ¥${formatPrice(target)}`;
+    if (meta.staleError) {
+      const errParts = bjParts(meta.errorAt || Date.now());
+      footer = `拉取失败(${errParts.hhmm}) · 旧缓存(${nowParts.mmdd} ${nowParts.hhmm})`;
+    } else if (meta.debounced) {
+      footer += ' · 刚刷新请15秒后再试';
+    } else if (meta.fromCache) {
+      footer += ` · 缓存${cfg.refreshHours}h`;
+    } else {
+      footer += ` · 共${items.length}条`;
+    }
+    lines.push(footer);
+
+    return {
+      title: panelTitle,
+      content: lines.join('\n'),
+      icon: meta.staleError ? 'exclamationmark.triangle.fill' : (anyTargetHit ? 'bell.badge.fill' : 'tag.fill'),
+      'icon-color': meta.staleError ? '#FF9F0A' : (anyTargetHit ? '#34C759' : (hasAnyHit ? '#007AFF' : '#FF9F0A')),
+    };
+  }
+
+  // 多商品分组显示
+  const perKw = Math.max(2, Math.min(cfg.limit, Math.ceil(cfg.limit / kws.length)));
+  let totalMatches = 0;
+  kws.forEach((kw, ki) => {
+    const items = (itemsByKw && itemsByKw[kw]) || [];
+    const target = cfg.targets[ki] || 0;
+    const showItems = items.slice(0, perKw);
+    totalMatches += items.length;
+
+    if (showItems.length > 0) {
+      hasAnyHit = true;
+      const lowest = showItems[0];
+      const hitTarget = target > 0 && lowest.price <= target;
+      if (hitTarget) anyTargetHit = true;
+      let head = `[${kw}] 最低 ¥${formatPrice(lowest.price)}`;
+      if (target > 0) head += hitTarget ? ` (低于目标¥${formatPrice(target)})` : ` (目标¥${formatPrice(target)})`;
+      lines.push(head);
+      showItems.forEach((it, idx) => {
+        const parts = [`${idx + 1}. ${it.mall}`, `¥${formatPrice(it.price)}`];
+        if (it.shortDesc) parts.push(it.shortDesc);
+        if (it.dateLabel) parts.push(it.dateLabel);
+        lines.push(parts.join(' · '));
+      });
+    } else {
+      lines.push(`[${kw}] 暂无符合条件在售好价`);
+    }
+  });
+
+  let footer = `更新 ${nowParts.hhmm}`;
+  if (meta.staleError) {
+    const errParts = bjParts(meta.errorAt || Date.now());
+    footer = `拉取失败(${errParts.hhmm}) · 旧缓存(${nowParts.mmdd} ${nowParts.hhmm})`;
+  } else if (meta.debounced) {
+    footer += ' · 刚刷新请15秒后再试';
+  } else if (meta.fromCache) {
+    footer += ` · 缓存${cfg.refreshHours}h`;
+  } else {
+    footer += ` · 共${totalMatches}条`;
+  }
+  lines.push(footer);
+
+  return {
+    title: `${cfg.title} · ${kws.length}项追踪`,
+    content: lines.join('\n'),
+    icon: meta.staleError ? 'exclamationmark.triangle.fill' : (anyTargetHit ? 'bell.badge.fill' : 'tag.fill'),
+    'icon-color': meta.staleError ? '#FF9F0A' : (anyTargetHit ? '#34C759' : (hasAnyHit ? '#007AFF' : '#FF9F0A')),
+  };
+}
+
+function sendNotification(title, subtitle, body, url) {
+  if (typeof $notification === 'undefined' || typeof $notification.post !== 'function') return;
+  if (url) {
+    $notification.post(title, subtitle, body, { url });
+  } else {
+    $notification.post(title, subtitle, body);
+  }
+}
+
+/* ==================== 主流程 ==================== */
+
+async function runPanel(cfg, nowMs) {
+  const isManual = isManualButtonTrigger();
+  const fp = buildCacheFingerprint(cfg);
+  const cached = readStoreJSON(CACHE_KEY, null);
+  const hasValidCache = Boolean(cached && cached.key === fp && cached.itemsByKw && cached.updatedAt > 0);
+  const cacheAgeMs = hasValidCache ? (nowMs - Number(cached.updatedAt)) : Infinity;
+  const ttlMs = cfg.refreshHours * 3600 * 1000;
+
+  // 手动点击刷新按钮时穿透缓存，但加 15 秒最小防抖
+  if (isManual && hasValidCache) {
+    const lastAttempt = Number(cached.lastFetchAttemptAt || cached.updatedAt || 0);
+    if (nowMs - lastAttempt < MANUAL_DEBOUNCE_MS) {
+      safeDone(buildPanelOutput(cfg, cached.itemsByKw, {
+        updatedAt: cached.updatedAt,
+        fromCache: true,
+        debounced: true,
+      }));
+      return;
+    }
+  } else if (!isManual && hasValidCache && ttlMs > 0 && cacheAgeMs < ttlMs) {
+    // 自动加载命中缓存秒开
+    safeDone(buildPanelOutput(cfg, cached.itemsByKw, {
+      updatedAt: cached.updatedAt,
+      fromCache: true,
+    }));
+    return;
+  }
+
+  // 发起联网查询
+  const itemsByKw = {};
+  let successCount = 0;
+  let lastErrMsg = '';
+  const fetchAttemptAt = nowMs;
+
+  for (let i = 0; i < cfg.keywords.length; i++) {
+    const kw = cfg.keywords[i];
+    try {
+      itemsByKw[kw] = await searchDealsForKeyword(kw, cfg, nowMs);
+      successCount++;
+    } catch (err) {
+      lastErrMsg = String((err && err.message) || err || '网络异常');
+      if (hasValidCache && Array.isArray(cached.itemsByKw[kw])) {
+        itemsByKw[kw] = cached.itemsByKw[kw];
+      } else {
+        itemsByKw[kw] = [];
+      }
+    }
+  }
+
+  if (successCount === 0) {
+    if (hasValidCache) {
+      writeStoreJSON(CACHE_KEY, Object.assign({}, cached, { lastFetchAttemptAt: fetchAttemptAt }));
+      safeDone(buildPanelOutput(cfg, cached.itemsByKw, {
+        updatedAt: cached.updatedAt,
+        staleError: true,
+        errorAt: nowMs,
+      }));
+      return;
+    }
+    safeDone({
+      title: cfg.title,
+      content: `查询失败：${lastErrMsg.slice(0, 80)}\n请稍后点击刷新重试`,
+      icon: 'exclamationmark.triangle.fill',
+      'icon-color': '#FF453A',
+    });
+    return;
+  }
+
+  const partialError = successCount < cfg.keywords.length;
+  writeStoreJSON(CACHE_KEY, {
+    key: fp,
+    updatedAt: nowMs,
+    lastFetchAttemptAt: fetchAttemptAt,
+    itemsByKw,
+  });
+
+  safeDone(buildPanelOutput(cfg, itemsByKw, {
+    updatedAt: nowMs,
+    fromCache: false,
+    staleError: partialError,
+    errorAt: partialError ? nowMs : 0,
+  }));
+}
+
+async function runNotify(cfg, nowMs) {
+  if (!cfg.notifyEnabled) {
+    safeDone();
+    return;
+  }
+  // 仅检查填写了目标提醒价 > 0 的商品
+  const watchIndices = [];
+  for (let i = 0; i < cfg.keywords.length; i++) {
+    if ((cfg.targets[i] || 0) > 0) watchIndices.push(i);
+  }
+  if (!watchIndices.length) {
+    safeDone();
+    return;
+  }
+
+  const today = bjParts(nowMs).dateStr;
+  const notifyState = readStoreJSON(NOTIFY_KEY, {});
+  const fp = buildCacheFingerprint(cfg);
+  const cached = readStoreJSON(CACHE_KEY, null);
+  const nextItemsByKw = (cached && cached.key === fp && cached.itemsByKw) ? Object.assign({}, cached.itemsByKw) : {};
+  let updatedAnyCache = false;
+  let stateChanged = false;
+
+  for (let j = 0; j < watchIndices.length; j++) {
+    const idx = watchIndices[j];
+    const kw = cfg.keywords[idx];
+    const target = cfg.targets[idx];
+    let items;
+    try {
+      items = await searchDealsForKeyword(kw, cfg, nowMs);
+      nextItemsByKw[kw] = items;
+      updatedAnyCache = true;
+    } catch (_) {
+      continue;
+    }
+    if (!items.length) continue;
+
+    const lowest = items[0];
+    if (lowest.price > target) continue;
+
+    const stateKey = normalizeCompact(kw);
+    const prev = notifyState[stateKey];
+    const isNewDay = !prev || prev.date !== today;
+    const isLowerPrice = Boolean(prev && Number.isFinite(prev.minPrice) && lowest.price < prev.minPrice - 0.01);
+
+    if (isNewDay || isLowerPrice) {
+      const relation = lowest.price < target ? '低于' : '等于';
+      const title = `${kw} 好价 · ¥${formatPrice(lowest.price)}`;
+      const subtitle = `${lowest.mall} | ${relation}目标价 ¥${formatPrice(target)}`;
+      const body = `${lowest.shortDesc || lowest.title}${lowest.dateLabel ? ' · ' + lowest.dateLabel : ''}`;
+      sendNotification(title, subtitle, body, lowest.url);
+
+      notifyState[stateKey] = {
+        date: today,
+        minPrice: lowest.price,
+        alertedAt: nowMs,
+      };
+      stateChanged = true;
+    }
+  }
+
+  if (stateChanged) writeStoreJSON(NOTIFY_KEY, notifyState);
+  if (updatedAnyCache) {
+    writeStoreJSON(CACHE_KEY, {
+      key: fp,
+      updatedAt: nowMs,
+      lastFetchAttemptAt: nowMs,
+      itemsByKw: nextItemsByKw,
+    });
+  }
+  safeDone();
+}
+
+async function main() {
+  const cfg = parseConfig(parseArgs());
+  if (!cfg.keywords.length) {
+    if (cfg.mode === 'panel') {
+      safeDone({
+        title: cfg.title,
+        content: '请先在模块参数中填写「商品关键词」',
+        icon: 'exclamationmark.triangle.fill',
+        'icon-color': '#FF9F0A',
+      });
+    } else {
+      safeDone();
+    }
+    return;
+  }
+
+  const nowMs = Date.now();
+  if (cfg.mode === 'notify') {
+    await runNotify(cfg, nowMs);
+  } else {
+    await runPanel(cfg, nowMs);
+  }
+}
+
+main().catch((err) => {
+  const msg = String((err && err.message) || err || '脚本异常');
+  let mode = 'panel';
+  try {
+    mode = (String(parseArgs().MODE || 'panel').trim().toLowerCase() === 'notify') ? 'notify' : 'panel';
+  } catch (_) {}
+  if (mode === 'panel') {
+    safeDone({
+      title: '全网比价',
+      content: '运行出错：' + msg.slice(0, 100),
+      icon: 'exclamationmark.triangle.fill',
+      'icon-color': '#FF453A',
+    });
+  } else {
+    safeDone();
+  }
+});

@@ -1,0 +1,17 @@
+#!name=全网商品比价与追踪
+#!desc=聚合什么值得买移动端全网好价（京东、天猫、拼多多、唯品会、抖音等平台），免登录零密钥；自动处理型号空格变体、剔除文章/过期/售罄与数码配件，严格按最低价在前排序。支持面板缓存秒开、手动按钮穿透刷新及目标价提醒（同日不重推、更低价再提醒）。
+#!category=工具
+#!version=1.0.0
+#!date=2026-12-31
+#!system=ios
+#!arguments=商品关键词:AirPods 5,目标提醒价:0,排除词:"",最低有效价:0,显示条数:5,刷新小时:6,面板标题:全网比价,开启低价提醒:true,直连策略:DIRECT
+#!arguments-desc=商品关键词：支持用逗号或分号分隔最多 3 个商品，也可直接写 AirPods5（默认 AirPods 5）\n目标提醒价：大于 0 时跌破或等于该价推送简洁提醒，多商品可写 1000,500 一一对应（默认 0 关闭）\n排除词：额外排除词，用逗号分隔，如 二手,官翻,有线（默认留空）\n最低有效价：忽略低于此数值的条目，如耳机可填 300 过滤低价杂牌（默认 0 不限制）\n显示条数：单个面板最多显示几条结果，默认 5，上限 8\n刷新小时：自动加载面板时的缓存有效期（小时，默认 6）\n面板标题：自定义面板标题前缀（默认 全网比价）\n开启低价提醒：是否启用后台定时检查并推送低价提醒（true/false，默认 true）\n直连策略：请求什么值得买接口使用的策略（默认 DIRECT）
+
+[Panel]
+PriceTracker = title="全网比价",content="点击刷新查询各平台低价",style=info,script-name=PriceTrackerPanel,update-interval=21600
+
+[Script]
+# 1. 首页信息面板（generic，自动加载命中刷新小时缓存；手动点刷新按钮穿透缓存并带 15 秒防抖）
+PriceTrackerPanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/price-tracker/price-tracker-surge.js,argument="KEYWORDS={{{商品关键词}}}#@#TARGET_PRICES={{{目标提醒价}}}#@#EXCLUDE_WORDS={{{排除词}}}#@#MIN_PRICE={{{最低有效价}}}#@#LIMIT={{{显示条数}}}#@#REFRESH_HOURS={{{刷新小时}}}#@#TITLE={{{面板标题}}}#@#NOTIFY_ENABLED={{{开启低价提醒}}}#@#POLICY={{{直连策略}}}#@#MODE=panel"
+# 2. 低价提醒检查（每 2 小时第 13 分钟检查，不主动唤醒休眠；仅在开启提醒且目标价>0并命中时推送）
+PriceTrackerNotify = type=cron,cronexp="13 */2 * * *",wake-system=false,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/price-tracker/price-tracker-surge.js,argument="KEYWORDS={{{商品关键词}}}#@#TARGET_PRICES={{{目标提醒价}}}#@#EXCLUDE_WORDS={{{排除词}}}#@#MIN_PRICE={{{最低有效价}}}#@#LIMIT={{{显示条数}}}#@#REFRESH_HOURS={{{刷新小时}}}#@#TITLE={{{面板标题}}}#@#NOTIFY_ENABLED={{{开启低价提醒}}}#@#POLICY={{{直连策略}}}#@#MODE=notify"
