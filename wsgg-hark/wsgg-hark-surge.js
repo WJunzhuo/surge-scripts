@@ -217,6 +217,14 @@ function isTruthy(val, defaultVal) {
   return Boolean(defaultVal);
 }
 
+function isManualButtonTrigger() {
+  try {
+    if (typeof $trigger !== 'undefined' && $trigger === 'button') return true;
+    if (typeof $input !== 'undefined' && $input && $input.$trigger === 'button') return true;
+  } catch (_) {}
+  return false;
+}
+
 /* ==================== 北京时间与格式化 ==================== */
 
 function cnDate(ts) {
@@ -1213,7 +1221,8 @@ async function getData(ctx, force, options) {
   if (!opts.strictTtl && mine && mine.list && latestKey(mine.list) < ymdKey(-1) && cnDate(Date.now()).getUTCHours() >= 9) {
     ttl = Math.min(ttl, 2 * 3600000);
   }
-  if (mine && mine.list && Date.now() - mine.ts < ttl && !force) {
+  const skipCache = Boolean(force || opts.bypassCache);
+  if (mine && mine.list && Date.now() - mine.ts < ttl && !skipCache) {
     return { configured: true, cache: mine, fromCache: true };
   }
 
@@ -1222,7 +1231,7 @@ async function getData(ctx, force, options) {
   try { err = ctx.storage.getJSON(KE); } catch (_) {}
   const sig = md5hex(username + '|' + password + '|' + clean(env.SGCC_SMS));
   if (!force && err && err.sig === sig && err.ver === SG_VER && Date.now() - err.ts < (err.wait || 30 * 60000)) {
-    return { configured: true, cache: mine, error: err.msg, fromBackoff: true };
+    return { configured: true, cache: mine, error: err.msg, errorTs: err.ts, fromBackoff: true };
   }
 
   // 防并发锁
@@ -1267,8 +1276,9 @@ async function getData(ctx, force, options) {
       wait = Math.min(12, 2 * Math.pow(2, n - 1)) * 3600000;
       full = `${msg}，${wait / 3600000} 小时后自动重试`;
     }
-    try { ctx.storage.setJSON(KE, { sig, ts: Date.now(), msg: full, wait, n, ver: SG_VER }); } catch (_) {}
-    return { configured: true, cache: mine, error: full };
+    const errTs = Date.now();
+    try { ctx.storage.setJSON(KE, { sig, ts: errTs, msg: full, wait, n, ver: SG_VER }); } catch (_) {}
+    return { configured: true, cache: mine, error: full, errorTs: errTs };
   } finally {
     try { ctx.storage.set(KL, '0'); } catch (_) {}
   }
@@ -1323,7 +1333,10 @@ function buildPanelSuccess(p, r, baseTitle) {
   lines.push(meta.join(' · '));
 
   if (r.busy) lines.push('状态：正在后台刷新…');
-  else if (r.error) lines.push(`${needsSmsPrompt(r.error) ? '验证提示' : '更新提示'}：${r.error}`);
+  else if (r.error) {
+    const errTime = r.errorTs ? `（${updText(r.errorTs)}）` : '';
+    lines.push(`${needsSmsPrompt(r.error) ? '验证提示' : '更新提示'}${errTime}：${r.error}`);
+  }
   else if (r.partial) lines.push(`提示：${r.partial}`);
 
   const iconColor = p.owe ? '#FF453A' : (isLowBalance(p) || r.error ? '#FF9F0A' : '#30D158');
@@ -1434,7 +1447,9 @@ async function main() {
       resolve(null);
     }, PANEL_BUDGET_MS);
   });
-  const dataPromise = getData(ctx, force, { strictTtl: true });
+  // 仅在面板模式且用户手动点击刷新按钮时跳过 SGCC_REFRESH 缓存有效期，仍保留退避冷却与防并发锁
+  const manualRefresh = isManualButtonTrigger();
+  const dataPromise = getData(ctx, force, { strictTtl: true, bypassCache: manualRefresh });
   const raced = await Promise.race([dataPromise, raceTimer]);
   if (raced == null && timedOut) {
     let fallbackCache = null;
@@ -1442,7 +1457,7 @@ async function main() {
       const c = ctx.storage.getJSON(uk(K.data, username));
       if (c && c.user === username && c.v === 3) fallbackCache = c;
     } catch (_) {}
-    r = { configured: true, cache: fallbackCache, error: '刷新耗时较长，请稍后重试（建议等待后台定时刷新）' };
+    r = { configured: true, cache: fallbackCache, error: '刷新耗时较长，请稍后重试（建议等待后台定时刷新）', errorTs: Date.now() };
   } else {
     r = raced;
   }
