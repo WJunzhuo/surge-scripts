@@ -310,11 +310,32 @@ function finish(payload) {
   $done(payload);
 }
 
+function postNotify(title, subtitle, body) {
+  try {
+    if (typeof $notification !== 'undefined' && $notification && typeof $notification.post === 'function') {
+      $notification.post(title, subtitle, body);
+    }
+  } catch (e) {}
+}
+
+function finishWithMode(mode, payload, notifySubtitle) {
+  if (finished) return;
+  if (mode === 'notify') {
+    finished = true;
+    postNotify(payload.title, notifySubtitle || '', payload.content);
+    $done();
+    return;
+  }
+  finish(payload);
+}
+
 let panelTitle = '订阅流量';
+let runMode = 'panel';
 
 (async () => {
   const env = parseArgs();
   panelTitle = env.WIDGET_TITLE || '订阅流量';
+  runMode = String(env.MODE || 'panel').trim().toLowerCase() === 'notify' ? 'notify' : 'panel';
   const customUA = env.SUBSCRIPTION_USER_AGENT || '';
 
   const subs = [];
@@ -330,13 +351,13 @@ let panelTitle = '订阅流量';
   }
 
   if (!subs.length) {
-    finish({
+    finishWithMode(runMode, {
       title: panelTitle,
       content: '未填写订阅链接：编辑模块参数 SUB1_URL 后刷新',
       style: 'info',
       icon: 'link.badge.plus',
       'icon-color': '#FF9500',
-    });
+    }, '未配置订阅链接');
     return;
   }
 
@@ -415,19 +436,27 @@ let panelTitle = '订阅流量';
   lines.push(`更新 ${finishNow.getMonth() + 1}-${finishNow.getDate()} ${fhh}:${fmm}`);
 
   const iconColor = worst === 'error' ? '#FF3B30' : worst === 'alert' ? '#FF9500' : '#0A84FF';
-  finish({
+  const notifySubtitle =
+    failCount === subs.length
+      ? '全部读取失败'
+      : failCount > 0
+        ? `成功 ${subs.length - failCount} · 失败 ${failCount}`
+        : worst === 'alert'
+          ? `共 ${subs.length} 个订阅 · 请留意余量或到期`
+          : `共 ${subs.length} 个订阅 · 全部正常`;
+  finishWithMode(runMode, {
     title: panelTitle,
     content: lines.join('\n'),
     style: worst,
     icon: worst === 'error' ? 'exclamationmark.triangle.fill' : 'chart.pie.fill',
     'icon-color': iconColor,
-  });
+  }, notifySubtitle);
 })().catch(() => {
-  finish({
+  finishWithMode(runMode, {
     title: panelTitle,
     content: '脚本运行出错，稍后刷新重试',
     style: 'error',
     icon: 'exclamationmark.triangle.fill',
     'icon-color': '#FF3B30',
-  });
+  }, '脚本运行出错');
 });
