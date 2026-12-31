@@ -1,0 +1,14 @@
+#!name=订阅流量监控（Hark 仪表盘版）
+#!desc=最多同时显示 4 个机场/代理订阅的剩余流量、百分比、今日已用与到期/重置时间。由 Egern 小组件 sub-traffic-hark-v2 移植为 Surge Panel，脚本已托管至 GitHub，直接填入 SUB1_URL 即可使用。
+#!category=工具
+#!version=1.1.0
+#!date=2026-12-31
+#!system=ios
+#!arguments=SUB1_URL:,SUB1_NAME:,SUB1_RESET_DAY:,SUB1_TOTAL_GB:,SUB2_URL:,SUB2_NAME:,SUB2_RESET_DAY:,SUB2_TOTAL_GB:,SUB3_URL:,SUB3_NAME:,SUB3_RESET_DAY:,SUB3_TOTAL_GB:,SUB4_URL:,SUB4_NAME:,SUB4_RESET_DAY:,SUB4_TOTAL_GB:,WIDGET_TITLE:,SUBSCRIPTION_USER_AGENT:
+#!arguments-desc=SUB1_URL: 第 1 个订阅地址（必填）；SUB1_NAME: 显示名称；SUB1_RESET_DAY: 每月重置日 1~31，留空不显示；SUB1_TOTAL_GB: 订阅只返回剩余流量时估算总量，留空默认 100。SUB2~SUB4 同理（可选）。WIDGET_TITLE: 面板标题，默认「订阅流量」。SUBSCRIPTION_USER_AGENT: 自定义 UA，留空自动尝试 clash.meta / Surge 等标识。
+
+[Panel]
+SubTrafficHark = title="订阅流量",content="点刷新读取订阅流量",style=info,script-name=SubTrafficHark,update-interval=7200
+
+[Script]
+SubTrafficHark = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2-surge.js,argument="SUB1_URL={{{SUB1_URL}}}#@#SUB1_NAME={{{SUB1_NAME}}}#@#SUB1_RESET_DAY={{{SUB1_RESET_DAY}}}#@#SUB1_TOTAL_GB={{{SUB1_TOTAL_GB}}}#@#SUB2_URL={{{SUB2_URL}}}#@#SUB2_NAME={{{SUB2_NAME}}}#@#SUB2_RESET_DAY={{{SUB2_RESET_DAY}}}#@#SUB2_TOTAL_GB={{{SUB2_TOTAL_GB}}}#@#SUB3_URL={{{SUB3_URL}}}#@#SUB3_NAME={{{SUB3_NAME}}}#@#SUB3_RESET_DAY={{{SUB3_RESET_DAY}}}#@#SUB3_TOTAL_GB={{{SUB3_TOTAL_GB}}}#@#SUB4_URL={{{SUB4_URL}}}#@#SUB4_NAME={{{SUB4_NAME}}}#@#SUB4_RESET_DAY={{{SUB4_RESET_DAY}}}#@#SUB4_TOTAL_GB={{{SUB4_TOTAL_GB}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#SUBSCRIPTION_USER_AGENT={{{SUBSCRIPTION_USER_AGENT}}}"
