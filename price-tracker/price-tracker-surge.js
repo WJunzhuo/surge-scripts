@@ -8,7 +8,7 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v8';
+const CACHE_KEY = 'price_tracker_cache_v9';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -206,7 +206,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 8,
+    v: 9,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -503,6 +503,8 @@ function classifyOfficialChannel(row, mall, extraText) {
   if (mall === '拼多多') {
     if (hasThirdParty) return { official: false, label: '', rejected: true };
     if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
+    if (/百亿会员券/.test(text)) return { official: true, label: '百亿', rejected: false };
+    if (/拼多多精选爆款|拼多多值选好价/.test(text)) return { official: true, label: '精选', rejected: false };
     return { official: false, label: '', rejected: false };
   }
   if (mall === '唯品会') {
@@ -919,7 +921,7 @@ async function enrichDetailMap(rows, keyword, cfg, nowMs, priorityBuckets) {
     let count = 0;
     for (let j = 0; j < list.length && count < MAX_DETAIL_PER_PLATFORM; j++) {
       const cand = list[j];
-      if (!cand.forceVariantCheck && bestOfficial != null && cand.price >= bestOfficial) break;
+      if (!cand.forceVariantCheck && bestOfficial != null && cand.price > bestOfficial) break;
       if (seenIds.has(cand.id)) continue;
       seenIds.add(cand.id);
       toFetch.push(cand.id);
