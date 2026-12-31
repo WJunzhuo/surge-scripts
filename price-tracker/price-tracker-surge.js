@@ -8,7 +8,7 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v6';
+const CACHE_KEY = 'price_tracker_cache_v7';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -24,7 +24,7 @@ const MAX_DETAIL_CACHE_ENTRIES = 120;
 const MIN_VARIANT_HITS = 3;
 const FETCH_LIMIT = 50;
 const SLOT_VARIANTS = ['有线', '无线'];
-const DEFAULT_CHANNEL_LABELS = { '京东': '自营', '拼多多': '百补', '唯品会': '自营', '抖音商城': '官方' };
+const DEFAULT_CHANNEL_LABELS = { '京东': '自营', '拼多多': '百补', '唯品会': '自营', '抖音商城': '' };
 const FRESH_SUPPLEMENT_MS = 7 * 24 * 3600 * 1000;
 
 // 内置数码配件过滤词（仅当用户追踪词本身不包含对应词时才过滤）
@@ -206,7 +206,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 6,
+    v: 7,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -457,7 +457,6 @@ function formatMallName(mall) {
   const m = String(mall || '').trim();
   if (!m) return '未知平台';
   if (/^(天猫|淘宝|手淘|聚划算)/.test(m)) return '';
-  if (/^抖音小店/.test(m)) return '';
   if (MALL_ALIAS[m]) return MALL_ALIAS[m];
   for (let i = 0; i < MALL_PREFIX_RULES.length; i++) {
     if (m.indexOf(MALL_PREFIX_RULES[i][0]) === 0) return MALL_PREFIX_RULES[i][1];
@@ -511,12 +510,10 @@ function classifyOfficialChannel(row, mall, extraText) {
     return { official: true, label: '自营', rejected: false };
   }
   if (mall === '抖音商城') {
-    if (hasThirdParty || /抖音小店/.test(rawText)) return { official: false, label: '', rejected: true };
-    if (/抖音商城自营|抖音自营|【自营】|官方自营|自营/.test(text)) return { official: true, label: '自营', rejected: false };
     if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
     if (/超值购/.test(text)) return { official: true, label: '超值购', rejected: false };
-    if (/官方旗舰|品牌直营|官方直营|官方认证/.test(text)) return { official: true, label: '官方', rejected: false };
-    return { official: false, label: '', rejected: false };
+    if (/抖音商城自营|抖音自营|【自营】|官方自营|自营/.test(text)) return { official: true, label: '自营', rejected: false };
+    return { official: true, label: '', rejected: false };
   }
   if (hasThirdParty) return { official: false, label: '', rejected: true };
   if (/自营/.test(text)) return { official: true, label: '自营', rejected: false };
