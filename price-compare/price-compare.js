@@ -32,6 +32,9 @@ var EXCLUDE_EXTRA = (ARGS.EXCLUDE_WORDS || "").split(/[,，]/).filter(Boolean);
 var PLATFORMS = ["京东", "淘宝", "天猫", "拼多多", "唯品会"];
 function normalizePlatform(name) {
 var n = String(name || "");
+// 商城名变体：天猫超市/天猫国际/淘宝网/阿里巴巴等归一到淘宝/天猫
+if (/天猫|tmall/i.test(n)) return "天猫";
+if (/淘宝|taobao|阿里/i.test(n)) return "淘宝";
 for (var i = 0; i < PLATFORMS.length; i++) {
 if (n.indexOf(PLATFORMS[i]) !== -1) return PLATFORMS[i]; // 京东商城/天猫精选/拼多多百亿补贴等归一
 }
@@ -149,13 +152,25 @@ cb(new Error(error || ("HTTP " + (response? response.status: "?"))));
 
 // ---------- 数据源 1：什么值得买（聚合各平台） ----------
 function fetchSmzdm(product, done) {
+// 连抓 3 页（offset 0/50/100）：值得买首页几乎全是京东/唯品会/拼多多，
+// 淘宝/天猫好价极少且靠后，只抓第一页时淘宝/天猫恒为暂无
+var offsets = [0, 50, 100], allRows = [], idx = 0;
+function nextPage() {
+if (idx >= offsets.length) return parseRows(allRows);
 var url = "https://api.smzdm.com/v1/list?f=wxapp&wxapp=zdmapp&order=time&keyword=" +
-encodeURIComponent(product) + "&offset=0&limit=50&category_name=";
+encodeURIComponent(product) + "&offset=" + offsets[idx++] + "&limit=50&category_name=";
 httpGet(url, { "User-Agent": UA_SMZDM, "Referer": "https://www.smzdm.com/"}, function (err, data) {
-if (err) return done(err, []);
-var rows;
-try { rows = (JSON.parse(data).data || {}).rows || [];}
-catch (e) { return done(new Error("解析失败"), []);}
+if (!err) {
+try { allRows = allRows.concat((JSON.parse(data).data || {}).rows || []); } catch (e) {}
+}
+nextPage();
+});
+}
+nextPage();
+function parseRows(rowsIn) {
+var data = null; // 占位，下方 rows 直接用 rowsIn
+var rows = rowsIn;
+if (!rows.length) return done(new Error("无数据"), []);
 var out = [];
 rows.forEach(function (r) {
 var soldOut = String(r.article_is_sold_out || ""), timedOut = String(r.article_is_timeout || "");
@@ -188,7 +203,7 @@ source: "值得买"
 });
 });
 done(null, out);
-});
+}
 }
 
 // ---------- 数据源 2：京东搜索 + 价格接口 ----------
@@ -341,7 +356,7 @@ var stamp = (now.getMonth() + 1) + "/" + now.getDate() + " " +
 ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
 
 if (!list.length) {
-var emptyLines = PLATFORMS.map(function (pl) { return platformLabel(pl) + "：暂无"; });
+var emptyLines = PLATFORMS.map(function (pl) { return "—  " + platformLabel(pl) + "  暂无"; });
 var empty = emptyLines.join("\n") + "\n数据源：" + status.join(" · ") +
 "\n换个更具体的商品名，或稍后再刷新（平台反爬会间歇拦截）";
 if (isCron) return $done();
@@ -366,17 +381,24 @@ versionLabel(lowest) || PRODUCT, lowest.url || undefined);
 }
 if (isCron) return $done();
 
+// 排版：名次徽章 + 平台左对齐补空格 + 价格，版本跟在价格后；无价平台置灰感排最后
+var medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
+function padLabel(label) {
+var w = 0;
+for (var ci = 0; ci < label.length; ci++) w += label.charCodeAt(ci) > 255 ? 2 : 1;
+while (w < 12) { label += " "; w++; }
+return label;
+}
 var lines = list.map(function (i, idx) {
 var v = versionLabel(i);
-return (idx + 1) + ". " + (i.label || i.platform) + " " + fmtPrice(i.price) + (v ? " · " + v : "");
+return medals[idx] + " " + padLabel(i.label || i.platform) + fmtPrice(i.price) + (v ? "  " + v : "");
 });
-// 无价的平台也列出，排在有价之后（按固定顺序）
 PLATFORMS.forEach(function (pl) {
-if (!platSeen[pl]) lines.push((lines.length + 1) + ". " + platformLabel(pl) + "：暂无");
+if (!platSeen[pl]) lines.push("—  " + padLabel(platformLabel(pl)) + "暂无");
 });
-var foot = "本机历史最低 " + fmtPrice(hist.lowest) + "（" + (hist.lowestDate || "") + "）" +
+var foot = "——————————\n历史最低 " + fmtPrice(hist.lowest) + "（" + (hist.lowestDate || "") + "）" +
 (TARGET > 0? " · 目标 " + fmtPrice(TARGET): "") +
-"\n" + status.join(" · ") + " · " + stamp + " 更新 · 爆料价下单前请核实";
+"\n" + stamp + " 更新 · 爆料价下单前请核实";
 $done({
 title: "比价 · " + PRODUCT + " 最低 " + fmtPrice(lowest.price),
 content: lines.join("\n") + "\n" + foot,
