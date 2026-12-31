@@ -122,13 +122,16 @@ try { rows = (JSON.parse(data).data || {}).rows || [];}
 catch (e) { return done(new Error("解析失败"), []);}
 var out = [];
 rows.forEach(function (r) {
-if (String(r.article_is_sold_out) === "1" || String(r.article_is_timeout) === "1") return;
+var soldOut = String(r.article_is_sold_out || ""), timedOut = String(r.article_is_timeout || "");
+if ((soldOut && soldOut !== "0") || (timedOut && timedOut !== "0")) return; // 实测值为 "is_timeout" 等，非 "1"
 // 资讯/文章类不是商品：无商城字段、链接回值得买站内、类型含资讯/评测/晒单的直接跳过
 // （曾把资讯的评论数等字段误当价格，出现 ¥4 假最低）
 var mall = r.article_mall || r.mall_name || "";
 var link = String(r.article_link || r.article_url || "");
-var typ = String(r.article_type || r.channel || r.article_channel || r.type || "");
-if (STRICT && (!mall || /smzdm\.com\/(p|article|news)/.test(link) || /资讯|文章|评测|晒单|经验|开箱/.test(typ))) return;
+var typ = String(r.article_type || r.channel || r.article_channel_name || r.article_channel_type || r.type || "");
+// 注意：好价条目的 article_url 本来就是 smzdm.com/p/xxx，不能用站内链接判资讯（曾误杀全部结果）
+// 资讯判据：无商城字段，或频道为资讯/评测/晒单类
+if (STRICT && (!mall || /资讯|文章|评测|晒单|经验|开箱|news|article/.test(typ))) return;
 if (STRICT && /别急着买|刚适配|曝光|评测|开箱|发布会|正式发布/.test(String(r.article_title || ""))) return;
 if (/件装|双装|两件|\d+\s*件/.test(String(r.article_price || ""))) return; // 多件总价与单件不可比
 var price = parsePrice(r.article_price);
@@ -260,9 +263,12 @@ var med = list[Math.floor(list.length / 2)].price;
 var sane = list.filter(function (i) { return i.price >= med * 0.45; });
 if (sane.length >= 2) list = sane;
 }
-// 同平台同价最多留2条，避免山寨刷屏
-var capCount = {};
-list = list.filter(function (i) { var k = i.platform + "|" + i.price; capCount[k] = (capCount[k] || 0) + 1; return capCount[k] <= 2; });
+// 每个平台只显示一个最低价（list 已按价格升序，保留每平台首次出现）
+var platSeen = {};
+list = list.filter(function (i) {
+var k = String(i.platform).replace(/自营|旗舰店|官方/g, "").trim();
+if (platSeen[k]) return false; platSeen[k] = 1; return true;
+});
 
 var isCron = (typeof $script!== "undefined" && $script.type === "cron");
 var now = new Date();
