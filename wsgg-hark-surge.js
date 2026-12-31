@@ -1331,20 +1331,7 @@ function buildPanelSuccess(p, r, baseTitle) {
 }
 
 function buildNotifyBody(p, r) {
-  const parts = [];
-  const tail = accTail(p.consNo);
-  const daysPart = Number.isFinite(p.days) ? `（可用约 ${fmt(p.days, 0)} 天）` : '';
-  parts.push(`${p.owe ? '欠费' : '余额'} ¥${money(p.balance)}${daysPart}${tail ? ' · 尾号' + tail : ''}`);
-  const lm = p.lastMonth;
-  parts.push(`${dayWord(p.yesterdayKey)} ${fmt(p.yesterday)}度 · 本月 ${fmt(p.monthUse)}度 · 上月 ${lm ? fmt(lm.v, 0) + '度' : '--'}`);
-  if (p.tier) {
-    const tailTier = p.tier.lv >= 3 ? '' : ` · 距${TIER_CN[p.tier.lv + 1]} ${fmt(Math.max(0, p.tier.left), 0)}度`;
-    parts.push(`${TIER_CN[p.tier.lv]} ¥${p.tier.price}/度${tailTier}`);
-  } else if (Number.isFinite(p.flatPrice)) {
-    parts.push(`单价 ¥${p.flatPrice}/度`);
-  }
-  if (r.error) parts.push(r.error.slice(0, 80));
-  return parts.join('\n');
+  return p.owe ? `当前欠费 ¥${money(p.balance)}` : `剩余电费 ¥${money(p.balance)}`;
 }
 
 function notifyErrorOnce(ctx, username, title, msg) {
