@@ -1,6 +1,6 @@
 // price-compare.js — Surge 商品比价 / 价格追踪面板脚本
 // 数据源（均无需登录、无需 Cookie）：
-// 1) 什么值得买 App 接口 api.smzdm.com/v1/list?keyword= —— 聚合京东/天猫/淘宝/拼多多/苏宁等平台的好价爆料价
+// 1) 什么值得买 App 接口 api.smzdm.com/v1/list?keyword= —— 聚合各平台好价爆料价；面板只显示京东/淘宝/天猫/拼多多/唯品会
 // 2) 京东搜索页 search.jd.com + 价格接口 p.3.cn —— 京东实时搜索价（可能被反爬拦截，失败自动跳过）
 // 3) 慢慢买搜索页 manmanbuy.com —— 比价站聚合价（页面改版/反爬时自动跳过）
 // 淘宝/天猫/拼多多直连搜索需要登录态与签名，Surge 脚本无法稳定获取，故由什么值得买的平台字段覆盖。
@@ -27,6 +27,15 @@ var MAX_RESULTS = Math.min(15, Math.max(1, parseInt(ARGS.MAX_RESULTS, 10) || 8))
 var MIN_PRICE = ARGS.MIN_PRICE? (parseFloat(ARGS.MIN_PRICE) || 1): 50; // 默认50过滤山寨/配件低价，便宜商品在参数里调低
 var STRICT = ARGS.STRICT_BRAND !== "0"; // 默认严格过滤山寨/资讯，填0关闭
 var EXCLUDE_EXTRA = (ARGS.EXCLUDE_WORDS || "").split(/[,，]/).filter(Boolean);
+// 面板固定显示的平台（顺序为无价时的排列顺序；有价的按价格升序在前）
+var PLATFORMS = ["京东", "淘宝", "天猫", "拼多多", "唯品会"];
+function normalizePlatform(name) {
+var n = String(name || "");
+for (var i = 0; i < PLATFORMS.length; i++) {
+if (n.indexOf(PLATFORMS[i]) !== -1) return PLATFORMS[i]; // 京东商城/天猫精选/拼多多百亿补贴等归一
+}
+return null; // 苏宁/什么值得买/慢慢买等不在显示列表内
+}
 
 // ---------- 工具 ----------
 function norm(s) {
@@ -198,7 +207,8 @@ var re = /<a[^>]+title="([^"]{4,120})"[^>]*>[\s\S]{0,800}?[¥￥]\s*([\d,]+(?:\.
 while ((m = re.exec(html))!== null && out.length < 30) {
 var price = parsePrice(m[2]);
 if (price!== null && isRelevant(m[1], product)) {
-out.push({ price: price, platform: "慢慢买", title: m[1], date: "", url: url, source: "慢慢买"});
+var plat = normalizePlatform(m[0]);
+if (plat) out.push({ price: price, platform: plat, title: m[1], date: "", url: url, source: "慢慢买"});
 }
 }
 if (!out.length) return done(new Error("无结果/页面改版"), []);
@@ -249,6 +259,12 @@ all.forEach(function (i) {
 var k = i.platform + "|" + i.price + "|" + norm(i.title).slice(0, 20);
 if (!seen[k]) { seen[k] = 1; list.push(i);}
 });
+// 只保留固定 5 个平台，并把商城名归一（京东商城->京东 等）
+list = list.filter(function (i) {
+var np = normalizePlatform(i.platform);
+if (!np) return false;
+i.platform = np; return true;
+});
 list.sort(function (a, b) { return a.price - b.price;});
 // 价格合理性过滤：远低于中位数的多为单件价/定金/配件/解析错误，远高于的为整箱/套装误报
 if (STRICT && list.length >= 3) {
@@ -266,8 +282,7 @@ if (sane.length >= 2) list = sane;
 // 每个平台只显示一个最低价（list 已按价格升序，保留每平台首次出现）
 var platSeen = {};
 list = list.filter(function (i) {
-var k = String(i.platform).replace(/自营|旗舰店|官方/g, "").trim();
-if (platSeen[k]) return false; platSeen[k] = 1; return true;
+if (platSeen[i.platform]) return false; platSeen[i.platform] = 1; return true;
 });
 
 var isCron = (typeof $script!== "undefined" && $script.type === "cron");
@@ -276,7 +291,8 @@ var stamp = (now.getMonth() + 1) + "/" + now.getDate() + " " +
 ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
 
 if (!list.length) {
-var empty = "没搜到「" + PRODUCT + "」的价格\n数据源：" + status.join(" · ") +
+var emptyLines = PLATFORMS.map(function (pl) { return pl + "：暂无"; });
+var empty = emptyLines.join("\n") + "\n数据源：" + status.join(" · ") +
 "\n换个更具体的商品名，或稍后再刷新（平台反爬会间歇拦截）";
 if (isCron) return $done();
 return $done({ title: "比价 · " + PRODUCT, content: empty, style: "alert"});
@@ -300,9 +316,13 @@ shortTitle(lowest.title, 60), lowest.url || undefined);
 }
 if (isCron) return $done();
 
-var lines = list.slice(0, MAX_RESULTS).map(function (i, idx) {
-return (idx + 1) + ". " + fmtPrice(i.price) + " " + i.platform + " · " +
+var lines = list.map(function (i, idx) {
+return (idx + 1) + ". " + i.platform + " " + fmtPrice(i.price) + " · " +
 shortTitle(i.title, 26) + (i.date? " (" + i.date + ")": "");
+});
+// 无价的平台也列出，排在有价之后（按固定顺序）
+PLATFORMS.forEach(function (pl) {
+if (!platSeen[pl]) lines.push((lines.length + 1) + ". " + pl + "：暂无");
 });
 var foot = "本机历史最低 " + fmtPrice(hist.lowest) + "（" + (hist.lowestDate || "") + "）" +
 (TARGET > 0? " · 目标 " + fmtPrice(TARGET): "") +
