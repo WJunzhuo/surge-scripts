@@ -7,9 +7,9 @@
 (function(){
   var url=new URLSearchParams(location.search).get('url')||'';
   // Only allow raw sgmodule URLs from this repo
-  var ok=/^https:\/\/raw\.githubusercontent\.com\/WJunzhuo\/surge-scripts\/.+\.sgmodule$/.test(url);
+  var isModule=/^https:\/\/raw\.githubusercontent\.com\/WJunzhuo\/surge-scripts\/.+\.sgmodule$/.test(url); var isConfig=/^https:\/\/raw\.githubusercontent\.com\/WJunzhuo\/surge-scripts\/.+\.conf$/.test(url); var ok=isModule||isConfig;
   if(!ok){document.body.innerHTML='<p>链接无效。</p>';return;}
-  var target='surge:///install-module?url='+encodeURIComponent(url);
+  var target='surge:///'+(isConfig?'install-config':'install-module')+'?url='+encodeURIComponent(url);
   document.getElementById('link').href=target;
   location.href=target;
 })();

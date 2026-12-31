@@ -4,15 +4,15 @@ Surge 面板与通知模块合集，模块和脚本均为上游仓库转换而�
 
 ## 模块一览与上游仓库
 
-| 模块目录 | 功能概述 | 上游仓库 | `.sgmodule` 安装链接 |
+| 模块目录 | 功能概述 | `.sgmodule` 安装链接 | 上游仓库 |
 | --- | --- | --- | --- |
-| `china-mobile-hark/` | 中国移动话费/流量/语音面板、保活、低余额提醒 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fchina-mobile-hark%2Fchina-mobile-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule) |
-| `sub-traffic-hark-v2/` | 最多 4 个订阅流量监控、每日汇总通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fsub-traffic-hark-v2%2Fsub-traffic-hark-v2-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule) |
-| `wsgg-hark/` | 网上国网电费余额、用电量、阶梯电价面板 | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule) |
-| `oil-widget/` | 各省市 92/95/98/0# 油价、调价提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule) |
-| `holiday-countdown/` | 节日/节气倒计时（纯本地）、节前提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule) |
+| `china-mobile-hark/` | 中国移动话费/流量/语音面板、保活、低余额提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fchina-mobile-hark%2Fchina-mobile-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule) | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） |
+| `sub-traffic-hark-v2/` | 最多 4 个订阅流量监控、每日汇总通知 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fsub-traffic-hark-v2%2Fsub-traffic-hark-v2-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule) | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） |
+| `wsgg-hark/` | 网上国网电费余额、用电量、阶梯电价面板 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule) | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） |
+| `oil-widget/` | 各省市 92/95/98/0# 油价、调价提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule) | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） |
+| `holiday-countdown/` | 节日/节气倒计时（纯本地）、节前提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule) | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） |
 
-脱敏主配置模板：`https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/config/Surge-merged.conf`
+脱敏主配置模板：[点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/config/Surge-merged.conf)
 
 ## 两种添加方式
 
@@ -39,7 +39,6 @@ Surge 面板与通知模块合集，模块和脚本均为上游仓库转换而�
 
 ### 1. 中国移动仪表盘与通知（`china-mobile-hark/`）
 
-- **上游仓库**：[zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml` / `china-mobile-hark-dash.js`，已移除原版远程诊断上报）
 - **分隔符**：仅 `&`
 - **默认定时**：保活 `0 8,20 * * *`；通知 `0 20 * * *`（欠费或 `<20` 元每天提醒充值，`>=20` 元每周日推送简洁余额）
 
@@ -63,7 +62,6 @@ hostname = client.app.coc.10086.cn, 10086.online-cmcc.cn
 
 ### 2. 多订阅流量监控（`sub-traffic-hark-v2/`）
 
-- **上游仓库**：[zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml` / `sub-traffic-hark-v2.js`）
 - **分隔符**：仅 `#@#`
 - **默认定时**：面板每 2 小时刷新；通知每天 `20:00`（`0 20 * * *`）推送简洁剩余流量汇总
 
@@ -78,7 +76,6 @@ SubTrafficNotify = type=cron,cronexp="0 20 * * *",wake-system=true,timeout=30,sc
 
 ### 3. 网上国网电费面板与通知（`wsgg-hark/`）
 
-- **上游仓库**：[idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml` / `wsgg/wsgg.js` / `wsgg/provinces.json`，已移除原版远程诊断上报）；底层协议与设备令牌算法参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)
 - **分隔符**：推荐 `#@#`（密码原样填入，勿做 URL 编码）
 - **默认定时**：后台刷新 `17 */6 * * *`；通知 `0 20 * * *`（欠费或 `<20` 元每天提醒充值，`>=20` 元每周日推送简洁电费余额）
 
@@ -94,7 +91,6 @@ WsggHarkNotify = type=cron,cronexp="0 20 * * *",wake-system=true,timeout=60,scri
 
 ### 4. 全国实时油价面板与通知（`oil-widget/`）
 
-- **上游仓库**：[IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml` / `Oil_Widget.JS`）
 - **分隔符**：推荐 `#@#`
 - **默认定时**：面板每 6 小时刷新；调价检查每天 `09:30`（`30 9 * * *`，仅距调价 3 天内且达 50 元/吨门槛时推送）；周报每周日 `20:00`（`0 20 * * 0`）推送简洁 `92#` / `95#` 油价
 
@@ -110,7 +106,6 @@ OilWeeklyNotify = type=cron,cronexp="0 20 * * 0",wake-system=true,timeout=30,scr
 
 ### 5. 节日倒计时小组件（`holiday-countdown/`）
 
-- **上游仓库**：[IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml` / `Holiday_Countdown.js`）
 - **分隔符**：推荐 `#@#`
 - **默认定时**：面板每小时刷新（纯本地算法，零流量）；通知每天 `19:30`（`30 19 * * *`），仅次日命中已开启类别的节日或节气时推送 `明天是“<节日名>”不要错过`
 
