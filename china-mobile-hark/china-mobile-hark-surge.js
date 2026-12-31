@@ -451,7 +451,12 @@ function createSurgeCtx() {
         const title = (obj && obj.title) || '中国移动';
         const subtitle = (obj && obj.subtitle) || '';
         const body = (obj && obj.body) || '';
-        $notification.post(String(title), String(subtitle), String(body));
+        const url = obj && obj.url ? String(obj.url) : '';
+        if (url) {
+          $notification.post(String(title), String(subtitle), String(body), { action: 'open-url', url });
+        } else {
+          $notification.post(String(title), String(subtitle), String(body));
+        }
       }
     } catch (e) {}
   };
@@ -1307,11 +1312,13 @@ async function handleNotify(ctx) {
     ? `当前欠费 ¥${amt}，请及时充值`
     : (isLow ? `剩余话费 ¥${amt}，请及时充值` : `剩余话费 ¥${amt}`);
   dlog(`通知已推送：${nTitle} / ${body}`);
-  ctx.notify({
+  const nPayload = {
     title: nTitle,
     subtitle: '',
     body,
-  });
+  };
+  if (isOwe || isLow) nPayload.url = 'weixin://';
+  ctx.notify(nPayload);
 }
 
 /* ==================== 入口：Surge 单文件五模式 ==================== */

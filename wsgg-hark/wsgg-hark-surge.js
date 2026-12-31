@@ -187,10 +187,17 @@ function createCtx(env) {
       get: (url, opts) => httpRequest('GET', url, { autoRedirect: true, ...(opts || {}) }),
       post: (url, opts) => httpRequest('POST', url, { autoRedirect: false, ...(opts || {}) }),
     },
-    notify({ title, subtitle, body }) {
+    notify({ title, subtitle, body, url }) {
       try {
         if (typeof $notification !== 'undefined' && typeof $notification.post === 'function') {
-          $notification.post(String(title || '网上国网'), String(subtitle || ''), String(body || ''));
+          const t = String(title || '网上国网');
+          const s = String(subtitle || '');
+          const b = String(body || '');
+          if (url) {
+            $notification.post(t, s, b, { action: 'open-url', url: String(url) });
+          } else {
+            $notification.post(t, s, b);
+          }
         }
       } catch (_) {}
     },
@@ -1422,7 +1429,9 @@ async function main() {
       return;
     }
     const nTitle = p.owe ? `${baseTitle} · 欠费` : (isLow ? `${baseTitle} · 余额偏低` : baseTitle);
-    ctx.notify({ title: nTitle, subtitle: '', body: buildNotifyBody(p, r, isLow) });
+    const nPayload = { title: nTitle, subtitle: '', body: buildNotifyBody(p, r, isLow) };
+    if (p.owe || isLow) nPayload.url = 'weixin://';
+    ctx.notify(nPayload);
     safeDone();
     return;
   }
