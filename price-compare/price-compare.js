@@ -24,7 +24,8 @@ var ARGS = parseArgs();
 var PRODUCT = ARGS.PRODUCT || "AirPods 5";
 var TARGET = parseFloat(ARGS.TARGET_PRICE) || 0; // 目标价，0=不提醒
 var MAX_RESULTS = Math.min(15, Math.max(1, parseInt(ARGS.MAX_RESULTS, 10) || 8));
-var MIN_PRICE = parseFloat(ARGS.MIN_PRICE) || 1; // 低于此价视为干扰项
+var MIN_PRICE = ARGS.MIN_PRICE? (parseFloat(ARGS.MIN_PRICE) || 1): 50; // 默认50过滤山寨/配件低价，便宜商品在参数里调低
+var STRICT = ARGS.STRICT_BRAND !== "0"; // 默认严格过滤山寨/资讯，填0关闭
 var EXCLUDE_EXTRA = (ARGS.EXCLUDE_WORDS || "").split(/[,，]/).filter(Boolean);
 
 // ---------- 工具 ----------
@@ -40,7 +41,7 @@ return toks.filter(function (t) { return t.length > 0;});
 var ACCESSORY = ["保护套", "保护壳", "手机壳", "耳机套", "耳机壳", "贴膜", "钢化膜", "收纳包", "收纳盒",
 "支架", "挂绳", "贴纸", "数据线", "充电线", "转接头", "耳塞套", "耳帽", "清洁", "防尘",
 "定金", "预付", "预售", "优惠券", "红包", "运费", "补差价", "配件", "单左耳", "单右耳", "左耳", "右耳", "充电仓单",
-"单件", "每件", "件装", "双装", "两件", "件均", "均价", "月供", "分期", "首付", "租赁", "展示机", "模型机", "适配", "适用于", "兼容"];
+"适用", "华强北", "高仿", "山寨", "平替", "同款", "顶配", "物理降噪", "杜比音", "艾勒丝汀", "单件", "每件", "件装", "双装", "两件", "件均", "均价", "月供", "分期", "首付", "租赁", "展示机", "模型机", "适配", "适用于", "兼容"];
 function isRelevant(title, product) {
 var t = norm(title), toks = tokensOf(product);
 if (!toks.length) return false;
@@ -58,6 +59,11 @@ var kw = norm(product);
 var bad = ACCESSORY.concat(EXCLUDE_EXTRA);
 for (var j = 0; j < bad.length; j++) {
 if (kw.indexOf(norm(bad[j])) === -1 && t.indexOf(norm(bad[j]))!== -1) return false;
+}
+if (STRICT) {
+// 山寨命名套路：Airpods5代/代蓝牙耳机（正品多写 Apple/苹果 AirPods 5 或第五代）
+if (/airpods\s*\d+\s*代/.test(raw) && !/(apple|苹果官方|官方)/.test(raw)) return false;
+if (/代蓝牙|蓝牙耳机适用|适用苹果|适用安卓/.test(String(title))) return false;
 }
 return true;
 }
@@ -117,12 +123,22 @@ catch (e) { return done(new Error("解析失败"), []);}
 var out = [];
 rows.forEach(function (r) {
 if (String(r.article_is_sold_out) === "1" || String(r.article_is_timeout) === "1") return;
+// 资讯/文章类不是商品：无商城字段、链接回值得买站内、类型含资讯/评测/晒单的直接跳过
+// （曾把资讯的评论数等字段误当价格，出现 ¥4 假最低）
+var mall = r.article_mall || r.mall_name || "";
+var link = String(r.article_link || r.article_url || "");
+var typ = String(r.article_type || r.channel || r.article_channel || r.type || "");
+if (STRICT && (!mall || /smzdm\.com\/(p|article|news)/.test(link) || /资讯|文章|评测|晒单|经验|开箱/.test(typ))) return;
+if (STRICT && /别急着买|刚适配|曝光|评测|开箱|发布会|正式发布/.test(String(r.article_title || ""))) return;
 if (/件装|双装|两件|\d+\s*件/.test(String(r.article_price || ""))) return; // 多件总价与单件不可比
 var price = parsePrice(r.article_price);
 if (price === null ||!isRelevant(r.article_title, product)) return;
+// 标题明写售价（如“卖999”）却与价格字段差出数倍 -> 价格字段不可信，丢弃
+var tm = String(r.article_title || "").match(/(?:卖|售价|定价|价格)\s*[¥￥]?\s*(\d{2,6})/);
+if (tm && Math.abs(parseFloat(tm[1]) - price) > price * 2) return;
 out.push({
 price: price,
-platform: r.article_mall || r.mall_name || "什么值得买",
+platform: mall || "什么值得买",
 title: r.article_title || "",
 date: (r.article_date || "").slice(0, 10),
 url: r.article_link || r.article_url || "",
@@ -188,7 +204,7 @@ done(null, out);
 }
 
 // ---------- 历史最低（本机记录） ----------
-function historyKey() { return "price_compare_" + norm(PRODUCT);}
+function historyKey() { return "price_compare_v2_" + norm(PRODUCT); } // v2: 旧版误报污染的历史最低作废
 function loadHistory() {
 try { return JSON.parse($persistentStore.read(historyKey()) || "{}");} catch (e) { return {};}
 }
@@ -232,11 +248,21 @@ if (!seen[k]) { seen[k] = 1; list.push(i);}
 });
 list.sort(function (a, b) { return a.price - b.price;});
 // 价格合理性过滤：远低于中位数的多为单件价/定金/配件/解析错误，远高于的为整箱/套装误报
+if (STRICT && list.length >= 3) {
+// 双峰分布（山寨低价簇 + 正品价簇）：相邻价差超6倍且高价簇至少2条，丢低价簇
+// 旧版用中位数上下限，山寨占多数时反而把正品价过滤掉
+for (var gi = 0; gi < list.length - 1; gi++) {
+if (list[gi + 1].price > list[gi].price * 6 && list.length - gi - 1 >= 2) { list = list.slice(gi + 1); break; }
+}
+}
 if (list.length >= 4) {
 var med = list[Math.floor(list.length / 2)].price;
-var sane = list.filter(function (i) { return i.price >= med * 0.45 && i.price <= med * 3; });
+var sane = list.filter(function (i) { return i.price >= med * 0.45; });
 if (sane.length >= 2) list = sane;
 }
+// 同平台同价最多留2条，避免山寨刷屏
+var capCount = {};
+list = list.filter(function (i) { var k = i.platform + "|" + i.price; capCount[k] = (capCount[k] || 0) + 1; return capCount[k] <= 2; });
 
 var isCron = (typeof $script!== "undefined" && $script.type === "cron");
 var now = new Date();

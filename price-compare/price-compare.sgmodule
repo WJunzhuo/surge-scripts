@@ -1,12 +1,12 @@
 #!name=商品比价 / 价格追踪
-#!desc=填商品名（如 AirPods 5），聚合什么值得买（京东/天猫/淘宝/拼多多/苏宁等平台好价）、京东搜索价、慢慢买，按最低价在前排序显示在面板；本机记录历史最低，达到目标价或创新低时通知。每天 9:00、21:00 自动检查。
+#!desc=填商品名（如 AirPods 5），聚合什么值得买（京东/天猫/淘宝/拼多多/苏宁等平台好价）、京东搜索价、慢慢买，按最低价在前排序显示在面板；本机记录历史最低，达到目标价或创新低时通知。每天 9:00、21:00 自动检查。需将配套脚本 price-compare.js 放到 Surge 脚本目录（与配置同目录），或上传到自己的仓库后把 script-path 改为 Raw 链接。
 #!system=ios
-#!arguments=PRODUCT:"AirPods 5",TARGET_PRICE:"",MAX_RESULTS:"8",MIN_PRICE:"",EXCLUDE_WORDS:""
-#!arguments-desc=PRODUCT: 商品名，越具体越准（如 AirPods 5、iPhone 17 Pro 256G）；TARGET_PRICE: 目标价（元），达到或低于时通知，留空只在创新低时通知；MAX_RESULTS: 面板显示条数，默认 8；MIN_PRICE: 低于此价视为干扰项过滤，留空默认 1；EXCLUDE_WORDS: 额外排除词，逗号分隔（如 二手,翻新）。
+#!arguments=PRODUCT:"AirPods 5",TARGET_PRICE:"",MAX_RESULTS:"8",MIN_PRICE:"50",EXCLUDE_WORDS:"",STRICT_BRAND:"1"
+#!arguments-desc=PRODUCT: 商品名，越具体越准（如 AirPods 5、iPhone 17 Pro 256G）；TARGET_PRICE: 目标价（元），达到或低于时通知，留空只在创新低时通知；MAX_RESULTS: 面板显示条数，默认 8；MIN_PRICE: 低于此价视为干扰项过滤，默认 50（搜便宜商品请调低）；EXCLUDE_WORDS: 额外排除词，逗号分隔（如 二手,翻新）；STRICT_BRAND: 1=严格过滤山寨/资讯（华强北、适用、5代蓝牙等），0=关闭。
 
 [Panel]
 PriceCompare = title="商品比价",content="点刷新搜索各平台价格",style=info,script-name=PriceCompare,update-interval=21600
 
 [Script]
-PriceCompare = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/price-compare/price-compare.js,argument=PRODUCT={{{PRODUCT}}}#@#TARGET_PRICE={{{TARGET_PRICE}}}#@#MAX_RESULTS={{{MAX_RESULTS}}}#@#MIN_PRICE={{{MIN_PRICE}}}#@#EXCLUDE_WORDS={{{EXCLUDE_WORDS}}}
-PriceCompareCron = type=cron,cronexp="0 9,21 * * *",timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/price-compare/price-compare.js,argument=PRODUCT={{{PRODUCT}}}#@#TARGET_PRICE={{{TARGET_PRICE}}}#@#MAX_RESULTS={{{MAX_RESULTS}}}#@#MIN_PRICE={{{MIN_PRICE}}}#@#EXCLUDE_WORDS={{{EXCLUDE_WORDS}}}
+PriceCompare = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/price-compare/price-compare.js,argument=PRODUCT={{{PRODUCT}}}#@#TARGET_PRICE={{{TARGET_PRICE}}}#@#MAX_RESULTS={{{MAX_RESULTS}}}#@#MIN_PRICE={{{MIN_PRICE}}}#@#EXCLUDE_WORDS={{{EXCLUDE_WORDS}}}#@#STRICT_BRAND={{{STRICT_BRAND}}}
+PriceCompareCron = type=cron,cronexp="0 9,21 * * *",timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/price-compare/price-compare.js,argument=PRODUCT={{{PRODUCT}}}#@#TARGET_PRICE={{{TARGET_PRICE}}}#@#MAX_RESULTS={{{MAX_RESULTS}}}#@#MIN_PRICE={{{MIN_PRICE}}}#@#EXCLUDE_WORDS={{{EXCLUDE_WORDS}}}#@#STRICT_BRAND={{{STRICT_BRAND}}}
