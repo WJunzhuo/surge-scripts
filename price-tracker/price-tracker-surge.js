@@ -8,7 +8,7 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v1';
+const CACHE_KEY = 'price_tracker_cache_v2';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -18,7 +18,7 @@ const DEFAULT_REFRESH_HOURS = 6;
 const MANUAL_DEBOUNCE_MS = 15000;
 const REQUEST_TIMEOUT_SEC = 10;
 const DETAIL_TIMEOUT_SEC = 5;
-const MAX_DETAIL_CHECKS = 8;
+const MAX_DETAIL_CHECKS = 12;
 const MAX_DETAIL_PER_PLATFORM = 3;
 const MAX_DETAIL_CACHE_ENTRIES = 120;
 const MIN_VARIANT_HITS = 3;
@@ -209,6 +209,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
+    v: 2,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -539,6 +540,41 @@ function formatMallDisplay(it) {
   return it && it.channelLabel ? `${it.mall}(${it.channelLabel})` : (it && it.mall ? it.mall : '未知平台');
 }
 
+function stripWirelessHeadphoneNoise(text) {
+  return String(text || '')
+    .replace(/真无线|无线蓝牙|无线耳机|无线通话|无线降噪|无线连接|无线音频|无线立体声|无线耳麦|无线音乐/gi, ' ');
+}
+
+function matchChargingVariantInText(rawText) {
+  const cleaned = stripWirelessHeadphoneNoise(rawText);
+  if (!cleaned.trim()) return '';
+
+  const dualChoiceRe = /(?:有线\s*[\/|或、]\s*无线|无线\s*[\/|或、]\s*有线)(?:充电盒|充盒|盒|版|版本)?/;
+  if (dualChoiceRe.test(cleaned)) return '';
+
+  const wirelessRe = /无线充电盒|配无线充电|无线充盒|无线盒|无线版本|无线版|支持无线充|magsafe|qi2/i;
+  const wiredStrictRe = /有线充电盒|有线充盒|有线盒|有线版本|有线版|usb[\s\-]?c\s*充电盒|type[\s\-]?c\s*充电盒/i;
+  const standardRe = /标准版/i;
+
+  const wMatch = cleaned.match(wirelessRe);
+  const yStrictMatch = cleaned.match(wiredStrictRe);
+  const stdMatch = cleaned.match(standardRe);
+
+  if (wMatch && yStrictMatch) {
+    return wMatch.index < yStrictMatch.index ? '无线' : '有线';
+  }
+  if (wMatch) return '无线';
+  if (yStrictMatch || stdMatch) return '有线';
+  return '';
+}
+
+function detectChargingVariant(title, extraText) {
+  const fromTitle = matchChargingVariantInText(title);
+  if (fromTitle) return fromTitle;
+  if (extraText) return matchChargingVariantInText(extraText);
+  return '';
+}
+
 function charDisplayWidth(ch) {
   return ch.codePointAt(0) <= 0x7f ? 1 : 2;
 }
@@ -651,13 +687,17 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
     if (cfg.officialOnly && !chInfo.official) continue;
     const pubTs = Number(row.publish_date_lt) || 0;
     const url = String(row.article_url || '').trim();
-    const shortDesc = compactTitle(title, keyword);
+    const variant = detectChargingVariant(title, extraText);
+    const shortDesc = variant === '有线'
+      ? '有线盒'
+      : (variant === '无线' ? '无线盒' : compactTitle(title, keyword));
 
     matched.push({
       id: String(articleId || url || (mall + '_' + price + '_' + title)),
       mall,
       channelLabel: chInfo.label,
       official: chInfo.official,
+      variant,
       price,
       priceRaw: String(row.article_price || '').trim(),
       title,
@@ -688,14 +728,29 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
 
   const totalDeals = deduped.length;
   const platformSet = new Set();
-  const perPlatformItems = [];
+  const byMall = {};
   for (let i = 0; i < deduped.length; i++) {
     const it = deduped[i];
-    if (!platformSet.has(it.mall)) {
-      platformSet.add(it.mall);
-      perPlatformItems.push(it);
-    }
+    platformSet.add(it.mall);
+    if (!byMall[it.mall]) byMall[it.mall] = [];
+    byMall[it.mall].push(it);
   }
+  const perPlatformItems = [];
+  Object.keys(byMall).forEach((mall) => {
+    const list = byMall[mall]; // 已按价格升序、同价最新排序
+    const wired = list.find((x) => x.variant === '有线');
+    const wireless = list.find((x) => x.variant === '无线');
+    if (wired || wireless) {
+      if (wired) perPlatformItems.push(wired);
+      if (wireless) perPlatformItems.push(wireless);
+    } else if (list.length > 0) {
+      perPlatformItems.push(list[0]);
+    }
+  });
+  perPlatformItems.sort((a, b) => {
+    if (a.price !== b.price) return a.price - b.price;
+    return b.pubTs - a.pubTs;
+  });
   const platformCount = platformSet.size;
   const items = cfg.perPlatform ? perPlatformItems : deduped;
 
@@ -797,8 +852,8 @@ async function enrichDetailMap(rows, keyword, cfg, nowMs) {
   if (!cfg.officialOnly || !Array.isArray(rows) || !rows.length) return detailMap;
 
   const storedCache = readStoreJSON(DETAIL_CACHE_KEY, {});
-  const byMallOfficialPrice = {};
-  const byMallPending = {};
+  const byBucketOfficialPrice = {};
+  const byBucketPending = {};
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -821,23 +876,25 @@ async function enrichDetailMap(rows, keyword, cfg, nowMs) {
     if (cachedText !== null) detailMap[id] = cachedText;
 
     const ch = classifyOfficialChannel(row, mall, cachedText || '');
+    const variant = detectChargingVariant(title, cachedText || '');
+    const bucketKey = mall + '|' + (variant || '_');
     if (ch.official) {
-      if (byMallOfficialPrice[mall] == null || price < byMallOfficialPrice[mall]) {
-        byMallOfficialPrice[mall] = price;
+      if (byBucketOfficialPrice[bucketKey] == null || price < byBucketOfficialPrice[bucketKey]) {
+        byBucketOfficialPrice[bucketKey] = price;
       }
     } else if (!ch.rejected && cachedText === null) {
-      if (!byMallPending[mall]) byMallPending[mall] = [];
-      byMallPending[mall].push({ id, price });
+      if (!byBucketPending[bucketKey]) byBucketPending[bucketKey] = [];
+      byBucketPending[bucketKey].push({ id, price });
     }
   }
 
   const toFetch = [];
   const seenIds = new Set();
-  const mallOrder = Object.keys(byMallPending);
-  for (let mi = 0; mi < mallOrder.length; mi++) {
-    const mall = mallOrder[mi];
-    const list = byMallPending[mall].sort((a, b) => a.price - b.price);
-    const bestOfficial = byMallOfficialPrice[mall];
+  const bucketOrder = Object.keys(byBucketPending);
+  for (let mi = 0; mi < bucketOrder.length; mi++) {
+    const bucketKey = bucketOrder[mi];
+    const list = byBucketPending[bucketKey].sort((a, b) => a.price - b.price);
+    const bestOfficial = byBucketOfficialPrice[bucketKey];
     let count = 0;
     for (let j = 0; j < list.length && count < MAX_DETAIL_PER_PLATFORM; j++) {
       const cand = list[j];
@@ -928,7 +985,14 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     const totalDeals = st && Number.isFinite(st.totalDeals) ? st.totalDeals : items.length;
     const platformCount = st && Number.isFinite(st.platformCount) ? st.platformCount : new Set(items.map((x) => x.mall)).size;
     const target = cfg.targets[0] || 0;
-    const showItems = items.slice(0, cfg.limit);
+    const seenMalls = new Set();
+    let hasMultiVariant = false;
+    for (let i = 0; i < items.length; i++) {
+      if (seenMalls.has(items[i].mall)) { hasMultiVariant = true; break; }
+      seenMalls.add(items[i].mall);
+    }
+    const effectiveLimit = hasMultiVariant ? Math.max(cfg.limit, MAX_LIMIT) : cfg.limit;
+    const showItems = items.slice(0, effectiveLimit);
 
     if (showItems.length > 0) {
       hasAnyHit = true;
