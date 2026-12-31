@@ -1382,7 +1382,10 @@ async function runNotify(cfg, nowMs) {
     }
     if (!items.length) continue;
 
-    const lowest = items[0];
+    const validItems = items.filter((it) => it && Number.isFinite(it.price) && it.price > 0 && it.mall);
+    if (!validItems.length) continue;
+
+    const lowest = validItems[0];
     if (lowest.price > target) continue;
 
     const stateKey = normalizeCompact(kw);
@@ -1394,7 +1397,8 @@ async function runNotify(cfg, nowMs) {
       const relation = lowest.price < target ? '低于' : '等于';
       const title = `${kw} 好价 · ¥${formatPrice(lowest.price)}`;
       const subtitle = `${formatMallDisplay(lowest)} | ${relation}目标价 ¥${formatPrice(target)}`;
-      const body = `${lowest.shortDesc || lowest.title}${lowest.dateLabel ? ' · ' + lowest.dateLabel : ''}`;
+      const variantText = lowest.variant ? `${lowest.variant}盒` : (lowest.shortDesc || lowest.title);
+      const body = `${variantText}${lowest.dateLabel ? ' · ' + lowest.dateLabel : ''}`;
       sendNotification(title, subtitle, body, lowest.url);
 
       notifyState[stateKey] = {
