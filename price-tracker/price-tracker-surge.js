@@ -677,7 +677,10 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
     const chInfo = classifyOfficialChannel(row, mall, extraText);
     if (cfg.officialOnly && !chInfo.official) continue;
     const pubTs = Number(row.publish_date_lt) || 0;
-    const url = String(row.article_url || '').trim();
+    const url = normalizeSafeUrl(
+      row.article_url || (row.redirect_data && row.redirect_data.link) || '',
+      articleId
+    );
     const variant = detectChargingVariant(title, extraText);
     const shortDesc = variant === '有线'
       ? '有线盒'
@@ -1237,10 +1240,22 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
   };
 }
 
+function normalizeSafeUrl(rawUrl, articleId) {
+  let u = String(rawUrl || '').trim();
+  if (/^http:\/\/www\.smzdm\.com\//i.test(u)) {
+    u = 'https://' + u.slice(7);
+  }
+  if (/^https?:\/\/\S+$/i.test(u)) return u;
+  const id = String(articleId || '').trim();
+  if (/^\d+$/.test(id)) return `https://www.smzdm.com/p/${id}/`;
+  return '';
+}
+
 function sendNotification(title, subtitle, body, url) {
   if (typeof $notification === 'undefined' || typeof $notification.post !== 'function') return;
-  if (url) {
-    $notification.post(title, subtitle, body, { url });
+  const safeUrl = normalizeSafeUrl(url, '');
+  if (safeUrl) {
+    $notification.post(title, subtitle, body, { action: 'open-url', url: safeUrl });
   } else {
     $notification.post(title, subtitle, body);
   }
