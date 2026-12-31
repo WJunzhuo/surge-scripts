@@ -6,11 +6,11 @@ Surge 面板与通知模块合集，模块和脚本均为上游仓库转换而�
 
 | 模块目录 | 功能概述 | 上游仓库 | `.sgmodule` 安装链接 |
 | --- | --- | --- | --- |
-| `china-mobile-hark/` | 中国移动话费/流量/语音面板、保活、低余额提醒 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） | [点击安装到 Surge](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fchina-mobile-hark%2Fchina-mobile-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule) |
-| `sub-traffic-hark-v2/` | 最多 4 个订阅流量监控、每日汇总通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） | [点击安装到 Surge](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fsub-traffic-hark-v2%2Fsub-traffic-hark-v2-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule) |
-| `wsgg-hark/` | 网上国网电费余额、用电量、阶梯电价面板 | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） | [点击安装到 Surge](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule) |
-| `oil-widget/` | 各省市 92/95/98/0# 油价、调价提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） | [点击安装到 Surge](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule) |
-| `holiday-countdown/` | 节日/节气倒计时（纯本地）、节前提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） | [点击安装到 Surge](surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule) |
+| `china-mobile-hark/` | 中国移动话费/流量/语音面板、保活、低余额提醒 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fchina-mobile-hark%2Fchina-mobile-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule) |
+| `sub-traffic-hark-v2/` | 最多 4 个订阅流量监控、每日汇总通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fsub-traffic-hark-v2%2Fsub-traffic-hark-v2-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule) |
+| `wsgg-hark/` | 网上国网电费余额、用电量、阶梯电价面板 | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule) |
+| `oil-widget/` | 各省市 92/95/98/0# 油价、调价提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule) |
+| `holiday-countdown/` | 节日/节气倒计时（纯本地）、节前提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule) |
 
 脱敏主配置模板：`https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/config/Surge-merged.conf`
 
@@ -20,7 +20,7 @@ Surge 面板与通知模块合集，模块和脚本均为上游仓库转换而�
 
 ### 方式一：直接安装 `.sgmodule` 模块（推荐新手）
 
-在上表点击「点击安装到 Surge」跳转到 Surge 安装（若在 GitHub 网页上链接不可点击，复制 Raw 链接到 Surge → 模块 → 安装新模块 粘贴） → 开启模块 → 填参数（手机号/订阅链接/省份等，开关填 `true`/`false`）→ 外部资源点更新 → 首页看面板，点击卡片可手动刷新。
+在上表点击「点击安装到 Surge」，经跳转页打开 Surge 安装（若未跳转，复制 Raw 链接到 Surge → 模块 → 安装新模块 粘贴） → 开启模块 → 填参数（手机号/订阅链接/省份等，开关填 `true`/`false`）→ 外部资源点更新 → 首页看面板，点击卡片可手动刷新。
 
 ### 方式二：直接在主配置文件 `.conf` 中配合脚本添加
 
