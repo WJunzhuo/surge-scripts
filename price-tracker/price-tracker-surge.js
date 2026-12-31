@@ -11,7 +11,7 @@ const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
 const MMB_SEARCH_BASE = 'https://s.manmanbuy.com/pc/search/result';
 const MMB_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const MMB_TIMEOUT_SEC = 8;
-const CACHE_KEY = 'price_tracker_cache_v10';
+const CACHE_KEY = 'price_tracker_cache_v11';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -27,7 +27,7 @@ const MAX_DETAIL_CACHE_ENTRIES = 120;
 const MIN_VARIANT_HITS = 3;
 const FETCH_LIMIT = 50;
 const SLOT_VARIANTS = ['标准版', '无线版'];
-const DEFAULT_CHANNEL_LABELS = { '京东': '自营', '拼多多': '百补', '唯品会': '自营', '抖音商城': '' };
+const DEFAULT_CHANNEL_LABELS = { '京东': '自营', '拼多多': '百补', '唯品会': '自营' };
 const FRESH_SUPPLEMENT_MS = 7 * 24 * 3600 * 1000;
 
 // 内置数码配件过滤词（仅当用户追踪词本身不包含对应词时才过滤）
@@ -47,19 +47,12 @@ const ACCESSORY_INTENT_HINTS = ACCESSORY_WORDS.concat([
 
 const ACCESSORY_CATEGORY_NAMES = ['数码配件', '手机配件', '电脑配件', '耳机配件', '影音配件'];
 
-const DEFAULT_PLATFORMS = ['京东', '拼多多', '唯品会', '抖音商城'];
+const DEFAULT_PLATFORMS = ['京东', '拼多多', '唯品会'];
 
 const MALL_ALIAS = {
   '京东商城': '京东',
   '京东自营': '京东',
   '京东国际': '京东',
-  '抖音': '抖音商城',
-  '抖音商城': '抖音商城',
-  '抖音电商': '抖音商城',
-  '抖音超值购': '抖音商城',
-  '抖音百亿补贴': '抖音商城',
-  '抖音自营': '抖音商城',
-  '抖音商城自营': '抖音商城',
   '苏宁易购': '苏宁',
   '亚马逊中国': '亚马逊',
   '亚马逊海外购': '亚马逊',
@@ -70,7 +63,6 @@ const MALL_ALIAS = {
 const MALL_PREFIX_RULES = [
   ['京东', '京东'],
   ['苏宁', '苏宁'],
-  ['抖音', '抖音商城'],
   ['亚马逊', '亚马逊'],
   ['拼多多', '拼多多'],
   ['唯品会', '唯品会'],
@@ -209,7 +201,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 10,
+    v: 11,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -568,7 +560,7 @@ function matchesUserExclude(row, excludeWords) {
 function formatMallName(mall) {
   const m = String(mall || '').trim();
   if (!m) return '未知平台';
-  if (/^(天猫|淘宝|手淘|聚划算)/.test(m)) return '';
+  if (/^(天猫|淘宝|手淘|聚划算|抖音)/.test(m)) return '';
   if (MALL_ALIAS[m]) return MALL_ALIAS[m];
   for (let i = 0; i < MALL_PREFIX_RULES.length; i++) {
     if (m.indexOf(MALL_PREFIX_RULES[i][0]) === 0) return MALL_PREFIX_RULES[i][1];
@@ -622,12 +614,6 @@ function classifyOfficialChannel(row, mall, extraText) {
   if (mall === '唯品会') {
     if (/(第三方|个人店铺|个人卖家|个人)/.test(text)) return { official: false, label: '', rejected: true };
     return { official: true, label: '自营', rejected: false };
-  }
-  if (mall === '抖音商城') {
-    if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
-    if (/超值购/.test(text)) return { official: true, label: '超值购', rejected: false };
-    if (/抖音商城自营|抖音自营|【自营】|官方自营|自营/.test(text)) return { official: true, label: '自营', rejected: false };
-    return { official: true, label: '', rejected: false };
   }
   if (hasThirdParty) return { official: false, label: '', rejected: true };
   if (/自营/.test(text)) return { official: true, label: '自营', rejected: false };
@@ -1182,7 +1168,6 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
       const needJdStd = missingSlots.has('京东|标准版');
       const needJdWireless = missingSlots.has('京东|无线版');
       const needPdd = missingSlots.has('拼多多|标准版') || missingSlots.has('拼多多|无线版');
-      const needDy = missingSlots.has('抖音商城|标准版') || missingSlots.has('抖音商城|无线版');
       if (needStd) suppPlans.push({ query: `${variants[0]} 有线`, offset: 0 });
       if (needStd && targetVariant === '标准版') suppPlans.push({ query: `${variants[0]} 标准版`, offset: 0 });
       if (needJdStd) suppPlans.push({ query: `${variants[0]} 配USB`, offset: 0 });
@@ -1190,7 +1175,6 @@ async function searchDealsForKeyword(keyword, cfg, nowMs) {
       if (needJdWireless) suppPlans.push({ query: `${variants[0]} 配无线`, offset: 0 });
       if (needWireless && targetVariant === '无线版') suppPlans.push({ query: `${variants[0]} 无线`, offset: 0 });
       if (needPdd) suppPlans.push({ query: `${variants[0]} 拼多多`, offset: 0 });
-      if (needDy) suppPlans.push({ query: `${variants[0]} 抖音`, offset: 0 });
 
       let suppRows = [];
       await Promise.all(suppPlans.map(async (plan) => {
