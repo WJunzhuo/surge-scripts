@@ -1,0 +1,251 @@
+// price-compare.js — Surge 商品比价 / 价格追踪面板脚本
+// 数据源（均无需登录、无需 Cookie）：
+// 1) 什么值得买 App 接口 api.smzdm.com/v1/list?keyword= —— 聚合京东/天猫/淘宝/拼多多/苏宁等平台的好价爆料价
+// 2) 京东搜索页 search.jd.com + 价格接口 p.3.cn —— 京东实时搜索价（可能被反爬拦截，失败自动跳过）
+// 3) 慢慢买搜索页 manmanbuy.com —— 比价站聚合价（页面改版/反爬时自动跳过）
+// 淘宝/天猫/拼多多直连搜索需要登录态与签名，Surge 脚本无法稳定获取，故由什么值得买的平台字段覆盖。
+// 结果按价格升序（最低在前），过滤配件/定金/券等干扰项；本机记录历史最低，达到目标价时通知。
+
+var UA_MOBILE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+var UA_SMZDM = "smzdm_android_V11.4.6 rv:855 (Pixel 5;Android11;zh)smzdmapp";
+var UA_PC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+// ---------- 参数 ----------
+function parseArgs() {
+var out = {};
+var raw = (typeof $argument!== "undefined" && $argument)? String($argument): "";
+raw.split("#@#").forEach(function (part) {
+var i = part.indexOf("=");
+if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+});
+return out;
+}
+var ARGS = parseArgs();
+var PRODUCT = ARGS.PRODUCT || "AirPods 5";
+var TARGET = parseFloat(ARGS.TARGET_PRICE) || 0; // 目标价，0=不提醒
+var MAX_RESULTS = Math.min(15, Math.max(1, parseInt(ARGS.MAX_RESULTS, 10) || 8));
+var MIN_PRICE = parseFloat(ARGS.MIN_PRICE) || 1; // 低于此价视为干扰项
+var EXCLUDE_EXTRA = (ARGS.EXCLUDE_WORDS || "").split(/[,，]/).filter(Boolean);
+
+// ---------- 工具 ----------
+function norm(s) {
+return String(s || "").toLowerCase().replace(/[\s\-_·・（）()\[\]]/g, "");
+}
+function tokensOf(product) {
+// "AirPods 5" -> ["airpods","5"]；中文按整词保留
+var p = String(product).toLowerCase();
+var toks = p.match(/[a-z]+|\d+(?:\.\d+)?|[一-龥]+/g) || [];
+return toks.filter(function (t) { return t.length > 0;});
+}
+var ACCESSORY = ["保护套", "保护壳", "手机壳", "耳机套", "耳机壳", "贴膜", "钢化膜", "收纳包", "收纳盒",
+"支架", "挂绳", "贴纸", "数据线", "充电线", "转接头", "耳塞套", "耳帽", "清洁", "防尘",
+"定金", "预付", "预售", "优惠券", "红包", "运费", "补差价", "配件", "单左耳", "单右耳", "左耳", "右耳", "充电仓单"];
+function isRelevant(title, product) {
+var t = norm(title), toks = tokensOf(product);
+if (!toks.length) return false;
+for (var i = 0; i < toks.length; i++) {
+if (t.indexOf(norm(toks[i])) === -1) return false;
+}
+var kw = norm(product);
+var bad = ACCESSORY.concat(EXCLUDE_EXTRA);
+for (var j = 0; j < bad.length; j++) {
+if (kw.indexOf(norm(bad[j])) === -1 && t.indexOf(norm(bad[j]))!== -1) return false;
+}
+return true;
+}
+function parsePrice(text) {
+if (text === null || text === undefined) return null;
+var s = String(text).replace(/,/g, "");
+var m = s.match(/(\d+(?:\.\d+)?)\s*(万)?/);
+if (!m) return null;
+var v = parseFloat(m[1]);
+if (m[2]) v *= 10000;
+if (!isFinite(v) || v < MIN_PRICE || v > 1000000) return null;
+return Math.round(v * 100) / 100;
+}
+function fmtPrice(v) {
+return "¥" + (v % 1 === 0? String(v): v.toFixed(2));
+}
+function shortTitle(s, n) {
+s = String(s || "").replace(/\s+/g, " ").trim();
+return s.length > n? s.slice(0, n) + "…": s;
+}
+function httpGet(url, headers, cb) {
+$httpClient.get({ url: url, headers: headers || {}, timeout: 12}, function (error, response, data) {
+if (error ||!response || response.status!== 200 ||!data) {
+cb(new Error(error || ("HTTP " + (response? response.status: "?"))));
+} else cb(null, data);
+});
+}
+
+// ---------- 数据源 1：什么值得买（聚合各平台） ----------
+function fetchSmzdm(product, done) {
+var url = "https://api.smzdm.com/v1/list?f=wxapp&wxapp=zdmapp&order=time&keyword=" +
+encodeURIComponent(product) + "&offset=0&limit=50&category_name=";
+httpGet(url, { "User-Agent": UA_SMZDM, "Referer": "https://www.smzdm.com/"}, function (err, data) {
+if (err) return done(err, []);
+var rows;
+try { rows = (JSON.parse(data).data || {}).rows || [];}
+catch (e) { return done(new Error("解析失败"), []);}
+var out = [];
+rows.forEach(function (r) {
+if (String(r.article_is_sold_out) === "1" || String(r.article_is_timeout) === "1") return;
+var price = parsePrice(r.article_price);
+if (price === null ||!isRelevant(r.article_title, product)) return;
+out.push({
+price: price,
+platform: r.article_mall || r.mall_name || "什么值得买",
+title: r.article_title || "",
+date: (r.article_date || "").slice(0, 10),
+url: r.article_link || r.article_url || "",
+source: "值得买"
+});
+});
+done(null, out);
+});
+}
+
+// ---------- 数据源 2：京东搜索 + 价格接口 ----------
+function fetchJd(product, done) {
+var url = "https://search.jd.com/Search?keyword=" + encodeURIComponent(product) +
+"&enc=utf-8&wq=" + encodeURIComponent(product) + "&psort=2"; // psort=2 价格升序
+httpGet(url, { "User-Agent": UA_PC, "Referer": "https://www.jd.com/"}, function (err, html) {
+if (err) return done(err, []);
+var items = [], seen = {};
+var re = /data-sku="(\d+)"[\s\S]{0,3000}?<em>([\s\S]*?)<\/em>/g, m;
+while ((m = re.exec(html))!== null && items.length < 30) {
+if (seen[m[1]]) continue;
+seen[m[1]] = 1;
+var title = m[2].replace(/<[^>]+>/g, "").trim();
+if (title && isRelevant(title, product)) items.push({ sku: m[1], title: title});
+}
+if (!items.length) return done(new Error("无结果/被反爬"), []);
+var ids = items.map(function (i) { return "skuIds=J_" + i.sku;}).join("&");
+httpGet("https://p.3.cn/prices/mgets?" + ids,
+{ "User-Agent": UA_PC, "Referer": "https://search.jd.com/"}, function (err2, data) {
+if (err2) return done(err2, []);
+var prices = {};
+try {
+JSON.parse(data).forEach(function (p) { prices[String(p.id).replace("J_", "")] = parsePrice(p.p);});
+} catch (e) { return done(new Error("价格解析失败"), []);}
+var out = [];
+items.forEach(function (i) {
+if (prices[i.sku]) out.push({
+price: prices[i.sku], platform: "京东", title: i.title, date: "",
+url: "https://item.jd.com/" + i.sku + ".html", source: "京东"
+});
+});
+done(null, out);
+});
+});
+}
+
+// ---------- 数据源 3：慢慢买搜索 ----------
+function fetchManmanbuy(product, done) {
+var url = "https://www.manmanbuy.com/search.aspx?key=" + encodeURIComponent(product);
+httpGet(url, { "User-Agent": UA_MOBILE, "Referer": "https://www.manmanbuy.com/"}, function (err, html) {
+if (err) return done(err, []);
+var out = [];
+// 通用兜底解析：标题链接 + 紧随其后的 ¥价格
+var re = /<a[^>]+title="([^"]{4,120})"[^>]*>[\s\S]{0,800}?[¥￥]\s*([\d,]+(?:\.\d+)?)/g, m;
+while ((m = re.exec(html))!== null && out.length < 30) {
+var price = parsePrice(m[2]);
+if (price!== null && isRelevant(m[1], product)) {
+out.push({ price: price, platform: "慢慢买", title: m[1], date: "", url: url, source: "慢慢买"});
+}
+}
+if (!out.length) return done(new Error("无结果/页面改版"), []);
+done(null, out);
+});
+}
+
+// ---------- 历史最低（本机记录） ----------
+function historyKey() { return "price_compare_" + norm(PRODUCT);}
+function loadHistory() {
+try { return JSON.parse($persistentStore.read(historyKey()) || "{}");} catch (e) { return {};}
+}
+function saveHistory(h) { $persistentStore.write(JSON.stringify(h), historyKey());}
+
+// ---------- 主流程 ----------
+function run() {
+var sources = [
+{ name: "值得买", fn: fetchSmzdm},
+{ name: "京东", fn: fetchJd},
+{ name: "慢慢买", fn: fetchManmanbuy}
+];
+var all = [], status = [], pending = sources.length, finished = false;
+
+// 兜底超时，避免面板一直转圈
+setTimeout(function () { if (!finished) finish();}, 25000);
+
+sources.forEach(function (s) {
+try {
+s.fn(PRODUCT, function (err, items) {
+if (finished) return;
+if (err) status.push(s.name + "✗");
+else { status.push(s.name + items.length); all = all.concat(items);}
+if (--pending === 0) finish();
+});
+} catch (e) {
+status.push(s.name + "✗");
+if (--pending === 0) finish();
+}
+});
+
+function finish() {
+if (finished) return;
+finished = true;
+
+// 去重（平台+价格+标题前 20 字）后按价格升序
+var seen = {}, list = [];
+all.forEach(function (i) {
+var k = i.platform + "|" + i.price + "|" + norm(i.title).slice(0, 20);
+if (!seen[k]) { seen[k] = 1; list.push(i);}
+});
+list.sort(function (a, b) { return a.price - b.price;});
+
+var isCron = (typeof $script!== "undefined" && $script.type === "cron");
+var now = new Date();
+var stamp = (now.getMonth() + 1) + "/" + now.getDate() + " " +
+("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
+
+if (!list.length) {
+var empty = "没搜到「" + PRODUCT + "」的价格\n数据源：" + status.join(" · ") +
+"\n换个更具体的商品名，或稍后再刷新（平台反爬会间歇拦截）";
+if (isCron) return $done();
+return $done({ title: "比价 · " + PRODUCT, content: empty, style: "alert"});
+}
+
+var lowest = list[0];
+var hist = loadHistory();
+var isNewLow =!hist.lowest || lowest.price < hist.lowest;
+if (isNewLow) { hist.lowest = lowest.price; hist.lowestDate = stamp; hist.platform = lowest.platform;}
+hist.last = lowest.price; hist.lastDate = stamp;
+saveHistory(hist);
+
+// 达到目标价 / 新低时通知（cron 定时检查与手动刷新都会触发，同一价格只提醒一次）
+var shouldNotify = (TARGET > 0 && lowest.price <= TARGET) || (isNewLow && hist.notifiedPrice!== lowest.price);
+if (shouldNotify && hist.notifiedPrice!== lowest.price) {
+hist.notifiedPrice = lowest.price; saveHistory(hist);
+$notification.post("💰 " + PRODUCT + " " + fmtPrice(lowest.price),
+lowest.platform + (TARGET > 0 && lowest.price <= TARGET? " · 已达目标价 " + fmtPrice(TARGET): " · 本机记录新低"),
+shortTitle(lowest.title, 60), lowest.url || undefined);
+}
+if (isCron) return $done();
+
+var lines = list.slice(0, MAX_RESULTS).map(function (i, idx) {
+return (idx + 1) + ". " + fmtPrice(i.price) + " " + i.platform + " · " +
+shortTitle(i.title, 26) + (i.date? " (" + i.date + ")": "");
+});
+var foot = "本机历史最低 " + fmtPrice(hist.lowest) + "（" + (hist.lowestDate || "") + "）" +
+(TARGET > 0? " · 目标 " + fmtPrice(TARGET): "") +
+"\n" + status.join(" · ") + " · " + stamp + " 更新 · 爆料价下单前请核实";
+$done({
+title: "比价 · " + PRODUCT + " 最低 " + fmtPrice(lowest.price),
+content: lines.join("\n") + "\n" + foot,
+style: (TARGET > 0 && lowest.price <= TARGET)? "good": "info"
+});
+}
+}
+
+run();
