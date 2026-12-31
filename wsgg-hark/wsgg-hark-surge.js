@@ -11,7 +11,7 @@
  */
 
 const SG_VER = 'surge-1.0.0';
-const PROVINCES_URL = 'https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-provinces.json';
+const PROVINCES_URL = 'https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-provinces.json';
 const PANEL_BUDGET_MS = 24000;
 const REGION_KEY = 'sgcc_regions_v1';
 const NOTIFY_ERR_KEY = 'sgcc_notify_err_v1';

@@ -10,7 +10,7 @@
 # 说明：
 # 1. 参数分隔符统一使用 #@#（如 SGCC_USERNAME=手机号#@#SGCC_PASSWORD=密码#@#MODE=panel），避免密码中的 &、=、%、# 破坏解析。
 # 2. 如需在脚本参数中直接传值，请勿对密码做 encodeURIComponent；外层成对引号会被自动剥离。
-# 3. 阶梯电价数据源：https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-provinces.json（本地缓存 7 天，拉取失败回退缓存或北京默认价）。
+# 3. 阶梯电价数据源：https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-provinces.json（本地缓存 7 天，拉取失败回退缓存或北京默认价）。
 # 4. 协议与设备令牌算法移植自 stevenjoezhang/hass-state-grid（MIT License）；原版样式思路参考 Hark 项目，已重构为 Surge 原生 Panel / Cron / Notify 模式。
 
 [Panel]
@@ -18,10 +18,10 @@ WsggHark = title="{{{WIDGET_TITLE}}}",content="等待首次刷新（点击手动
 
 [Script]
 # 1. 首页信息面板（优先读缓存秒开，未缓存或超过 SGCC_REFRESH 间隔时拉取）
-WsggHarkPanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=panel"
+WsggHarkPanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=panel"
 
 # 2. 定时静默刷新缓存（每 6 小时检查一次，严格遵循 SGCC_REFRESH 间隔与错误退避；遇短信验证码/账密错误发送一次友好提醒）
-WsggHarkRefresh = type=cron,cronexp="17 */6 * * *",wake-system=false,timeout=90,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=refresh"
+WsggHarkRefresh = type=cron,cronexp="17 */6 * * *",wake-system=false,timeout=90,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=refresh"
 
 # 3. 可选：定时推送精简余额与用电通知（取消注释即可启用，示例为每天 09:00 北京时间）
-# WsggHarkNotify = type=cron,cronexp="0 9 * * *",wake-system=false,timeout=60,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=notify"
+# WsggHarkNotify = type=cron,cronexp="0 9 * * *",wake-system=false,timeout=60,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME={{{SGCC_USERNAME}}}#@#SGCC_PASSWORD={{{SGCC_PASSWORD}}}#@#SGCC_SMS={{{SGCC_SMS}}}#@#SGCC_ACCOUNT={{{SGCC_ACCOUNT}}}#@#SGCC_REGION={{{SGCC_REGION}}}#@#SGCC_POLICY={{{SGCC_POLICY}}}#@#SGCC_CHANNEL={{{SGCC_CHANNEL}}}#@#SGCC_REFRESH={{{SGCC_REFRESH}}}#@#WIDGET_TITLE={{{WIDGET_TITLE}}}#@#NOTIFY_ON_ERROR={{{NOTIFY_ON_ERROR}}}#@#MODE=notify"

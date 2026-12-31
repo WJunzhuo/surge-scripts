@@ -1,0 +1,29 @@
+#!name=中国移动（Hark 仪表盘 Surge 版）
+#!desc=Surge 首页信息面板（24 小时刷新）+ 登录/Cookie 自动抓包 + 12 小时保活 + 每天 20:00 通知播报。已移除原版远程诊断上报。开启 MITM 并信任 Surge CA 证书后，在模块参数中填入 11 位移动手机号，再打开「中国移动」App 用短信验证码登录一次。
+#!category=工具
+#!version=1.1.0
+#!date=2026-12-31
+#!arguments=phone:,capture:true,capture_notify:false,show_used_flow:false,title:中国移动,debug:false
+#!arguments-desc=phone: 11 位移动手机号；capture: 打开中国移动 App 时自动更新登录信息（true/false）；capture_notify: 每次抓到都通知（true/false，默认仅首次/恢复时通知）；show_used_flow: 显示已用流量（true/false）；title: 面板标题；debug: 显示调试信息（true/false）。
+
+[Panel]
+中国移动仪表盘 = title="{{{title}}}",content="等待首次刷新（点击手动更新）",script-name=中国移动面板-Hark,update-interval=86400
+
+[Script]
+# 1. 首页信息面板（generic）
+中国移动面板-Hark = type=generic,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=20,argument="mode=panel&phone={{{phone}}}&show_used_flow={{{show_used_flow}}}&title={{{title}}}&debug={{{debug}}}"
+
+# 2. 会话保活：每 12 小时后台查询一次（每天 08:00、20:00）
+中国移动保活-Hark = type=cron,cronexp="0 8,20 * * *",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=keepalive&phone={{{phone}}}&show_used_flow={{{show_used_flow}}}&debug={{{debug}}}"
+
+# 3. 晚间通知：每天 20:00 主动推送话费、流量、语音及用量预测汇总
+中国移动通知-Hark = type=cron,cronexp="0 20 * * *",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=notify&phone={{{phone}}}&show_used_flow={{{show_used_flow}}}&title={{{title}}}&debug={{{debug}}}"
+
+# 4. 登录参数捕获：仅匹配登录与会话刷新路径，降低 Surge iOS 内存开销
+中国移动登录捕获-Hark = type=http-request,pattern=(?i)^https?:\/\/(client\.app\.coc\.10086\.cn(:\d+)?\/biz-orange\/[a-z]{2}\/[^?]*(autoLogin|refreshSession)|10086\.online-cmcc\.cn(:\d+)?[^?]*(autoLogin|refreshSession|\/login)),script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,requires-body=true,max-size=1048576,timeout=15,argument="mode=capture-request&capture={{{capture}}}&capture_notify={{{capture_notify}}}&phone={{{phone}}}&debug={{{debug}}}"
+
+# 5. Cookie 刷新：从登录/刷新响应头捕获 Set-Cookie（无需缓冲响应体）
+中国移动Cookie捕获-Hark = type=http-response,pattern=(?i)^https?:\/\/(client\.app\.coc\.10086\.cn(:\d+)?\/biz-orange\/[a-z]{2}\/[^?]*(autoLogin|refreshSession)|10086\.online-cmcc\.cn(:\d+)?[^?]*(autoLogin|refreshSession|\/login)),script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,requires-body=false,timeout=10,argument="mode=capture-response&capture={{{capture}}}&capture_notify={{{capture_notify}}}&debug={{{debug}}}"
+
+[MITM]
+hostname = %APPEND% client.app.coc.10086.cn, 10086.online-cmcc.cn
