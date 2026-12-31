@@ -8,7 +8,7 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v3';
+const CACHE_KEY = 'price_tracker_cache_v4';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -41,17 +41,9 @@ const ACCESSORY_INTENT_HINTS = ACCESSORY_WORDS.concat([
 
 const ACCESSORY_CATEGORY_NAMES = ['数码配件', '手机配件', '电脑配件', '耳机配件', '影音配件'];
 
-const DEFAULT_PLATFORMS = ['京东', '淘宝', '天猫', '拼多多', '唯品会'];
+const DEFAULT_PLATFORMS = ['京东', '拼多多', '唯品会'];
 
 const MALL_ALIAS = {
-  '天猫精选': '天猫',
-  '天猫超市': '天猫',
-  '天猫国际': '天猫',
-  '天猫国际官方直营': '天猫',
-  '淘宝网': '淘宝',
-  '淘宝精选': '淘宝',
-  '淘宝直播': '淘宝',
-  '手淘': '淘宝',
   '京东商城': '京东',
   '京东自营': '京东',
   '京东国际': '京东',
@@ -65,9 +57,6 @@ const MALL_ALIAS = {
 };
 
 const MALL_PREFIX_RULES = [
-  ['天猫', '天猫'],
-  ['淘宝', '淘宝'],
-  ['手淘', '淘宝'],
   ['京东', '京东'],
   ['苏宁', '苏宁'],
   ['抖音', '抖音'],
@@ -209,7 +198,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 3,
+    v: 4,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -459,6 +448,7 @@ function matchesUserExclude(row, excludeWords) {
 function formatMallName(mall) {
   const m = String(mall || '').trim();
   if (!m) return '未知平台';
+  if (/^(天猫|淘宝|手淘|聚划算)/.test(m)) return '';
   if (MALL_ALIAS[m]) return MALL_ALIAS[m];
   for (let i = 0; i < MALL_PREFIX_RULES.length; i++) {
     if (m.indexOf(MALL_PREFIX_RULES[i][0]) === 0) return MALL_PREFIX_RULES[i][1];
@@ -507,16 +497,6 @@ function classifyOfficialChannel(row, mall, extraText) {
     if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
     return { official: false, label: '', rejected: false };
   }
-  if (mall === '天猫') {
-    if (hasThirdParty) return { official: false, label: '', rejected: true };
-    if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
-    return { official: false, label: '', rejected: false };
-  }
-  if (mall === '淘宝') {
-    if (hasThirdParty) return { official: false, label: '', rejected: true };
-    if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
-    return { official: false, label: '', rejected: false };
-  }
   if (mall === '唯品会') {
     if (/(第三方|个人店铺|个人卖家|个人)/.test(text)) return { official: false, label: '', rejected: true };
     return { official: true, label: '自营', rejected: false };
@@ -524,7 +504,6 @@ function classifyOfficialChannel(row, mall, extraText) {
   if (hasThirdParty) return { official: false, label: '', rejected: true };
   if (/自营/.test(text)) return { official: true, label: '自营', rejected: false };
   if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
-  if (/天猫超市/.test(text)) return { official: true, label: '超市', rejected: false };
   if (/官方旗舰|旗舰店/.test(text)) return { official: true, label: '旗舰', rejected: false };
   if (/官方直营|品牌直营/.test(text)) return { official: true, label: '官方', rejected: false };
   return { official: false, label: '', rejected: false };
@@ -674,6 +653,7 @@ function filterAndRankWithMeta(rows, keyword, cfg, nowMs, detailMap) {
     if (price == null || price < cfg.minPrice) continue;
 
     const mall = formatMallName(row.article_mall);
+    if (!mall) continue;
     if (cfg.platforms && cfg.platforms.length > 0 && cfg.platforms.indexOf(mall) < 0) continue;
     const articleId = String(row.article_id || '').trim();
     const extraText = detailMap && articleId && detailMap[articleId] ? detailMap[articleId] : '';
@@ -860,6 +840,7 @@ async function enrichDetailMap(rows, keyword, cfg, nowMs) {
     const price = parsePrice(row.article_price);
     if (price == null || price < cfg.minPrice) continue;
     const mall = formatMallName(row.article_mall);
+    if (!mall) continue;
     if (cfg.platforms && cfg.platforms.length > 0 && cfg.platforms.indexOf(mall) < 0) continue;
     if (mall === '唯品会') continue;
 
