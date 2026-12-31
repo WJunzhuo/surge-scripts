@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>安装到 Surge</title></head><body>
+<p>正在打开 Surge…</p>
+<p><a id="link" href="#">如果没有自动跳转，点这里安装到 Surge</a></p>
+<script>
+(function(){
+  var url=new URLSearchParams(location.search).get('url')||'';
+  // Only allow raw sgmodule URLs from this repo
+  var ok=/^https:\/\/raw\.githubusercontent\.com\/WJunzhuo\/surge-scripts\/.+\.sgmodule$/.test(url);
+  if(!ok){document.body.innerHTML='<p>链接无效。</p>';return;}
+  var target='surge:///install-module?url='+encodeURIComponent(url);
+  document.getElementById('link').href=target;
+  location.href=target;
+})();
+</script></body></html>
