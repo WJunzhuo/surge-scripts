@@ -21,8 +21,6 @@ Surge 配置文件模板、模块与脚本仓库（公开仓库，不含任何�
     └── wsgg-provinces.json
 ```
 
-> 约定：新增模块时，先创建独立文件夹，将该模块的 `.sgmodule` 与配套脚本/数据文件统一放入同一文件夹内，配置文件统一放在 `config/`。
-
 ## 模块 Raw 安装链接
 
 - **中国移动仪表盘与通知**：`https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule`
