@@ -12,7 +12,7 @@ Surge 面板与通知模块合集，模块和脚本均为上游仓库转换而�
 | `oil-widget/` | 各省市 92/95/98/0# 油价、调价提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule) | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） |
 | `holiday-countdown/` | 节日/节气倒计时（纯本地）、节前提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule) | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） |
 
-脱敏主配置模板：[点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/config/Surge-merged.conf)
+主配置模板：[点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/config/Surge-merged.conf)
 
 ## 两种添加方式
 
