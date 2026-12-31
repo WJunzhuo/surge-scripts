@@ -8,7 +8,7 @@
 const SMZDM_API_BASE = 'https://api.smzdm.com/v1/list';
 const SMZDM_DETAIL_BASE = 'https://api.smzdm.com/v1/faxian/articles/';
 const SMZDM_UA = 'smzdm_android_V10.4.25 rv:865 (MI 9;Android10;zh)smzdmapp';
-const CACHE_KEY = 'price_tracker_cache_v2';
+const CACHE_KEY = 'price_tracker_cache_v3';
 const DETAIL_CACHE_KEY = 'price_tracker_detail_v1';
 const NOTIFY_KEY = 'price_tracker_notify_v1';
 const MAX_KEYWORDS = 3;
@@ -209,7 +209,7 @@ function parseConfig(env) {
 
 function buildCacheFingerprint(cfg) {
   return JSON.stringify({
-    v: 2,
+    v: 3,
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
@@ -509,18 +509,12 @@ function classifyOfficialChannel(row, mall, extraText) {
   }
   if (mall === '天猫') {
     if (hasThirdParty) return { official: false, label: '', rejected: true };
-    if (/天猫超市/.test(text)) return { official: true, label: '超市', rejected: false };
-    if (/天猫国际自营|天猫国际直营|官方直营|品牌直营/.test(text)) return { official: true, label: '自营', rejected: false };
-    if (/Apple\s*Store|品牌官方/i.test(text)) return { official: true, label: '官方', rejected: false };
-    if (/官方旗舰|旗舰店/.test(text)) return { official: true, label: '旗舰', rejected: false };
     if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
     return { official: false, label: '', rejected: false };
   }
   if (mall === '淘宝') {
     if (hasThirdParty) return { official: false, label: '', rejected: true };
     if (/百亿补贴/.test(text)) return { official: true, label: '百补', rejected: false };
-    if (/官方直营|品牌直营/.test(text)) return { official: true, label: '自营', rejected: false };
-    if (/官方旗舰|天猫官方|旗舰店/.test(text)) return { official: true, label: '旗舰', rejected: false };
     return { official: false, label: '', rejected: false };
   }
   if (mall === '唯品会') {
@@ -1032,9 +1026,9 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     } else if (meta.debounced) {
       footer += ' · 刚刷新请15秒后再试';
     } else if (meta.fromCache) {
-      footer += hasWhitelist ? ` · ${cfg.officialOnly ? '官方渠道 · ' : ''}${platformCount}/${cfg.platforms.length}平台` : ` · 缓存${cfg.refreshHours}h`;
+      footer += hasWhitelist ? ` · ${cfg.officialOnly ? '自营/百补 · ' : ''}${platformCount}/${cfg.platforms.length}平台` : ` · 缓存${cfg.refreshHours}h`;
     } else if (hasWhitelist) {
-      footer += ` · ${cfg.officialOnly ? '官方渠道 · ' : ''}${platformCount}/${cfg.platforms.length}平台`;
+      footer += ` · ${cfg.officialOnly ? '自营/百补 · ' : ''}${platformCount}/${cfg.platforms.length}平台`;
     } else if (cfg.perPlatform) {
       footer += totalDeals > platformCount ? ` · 共${totalDeals}条/${platformCount}平台` : ` · 共${platformCount}平台`;
     } else {
