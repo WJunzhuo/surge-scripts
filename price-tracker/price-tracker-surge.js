@@ -35,15 +35,41 @@ const ACCESSORY_INTENT_HINTS = ACCESSORY_WORDS.concat([
 
 const ACCESSORY_CATEGORY_NAMES = ['数码配件', '手机配件', '电脑配件', '耳机配件', '影音配件'];
 
+const DEFAULT_PLATFORMS = ['京东', '淘宝', '天猫', '拼多多', '唯品会'];
+
 const MALL_ALIAS = {
   '天猫精选': '天猫',
-  '天猫国际官方直营': '天猫国际',
-  '京东国际': '京东国际',
+  '天猫超市': '天猫',
+  '天猫国际': '天猫',
+  '天猫国际官方直营': '天猫',
+  '淘宝网': '淘宝',
+  '淘宝精选': '淘宝',
+  '淘宝直播': '淘宝',
+  '手淘': '淘宝',
+  '京东商城': '京东',
+  '京东自营': '京东',
+  '京东国际': '京东',
   '抖音商城': '抖音',
+  '抖音电商': '抖音',
   '苏宁易购': '苏宁',
+  '亚马逊中国': '亚马逊',
   '亚马逊海外购': '亚马逊',
+  '海外购': '亚马逊',
   '拼多多百亿补贴': '拼多多',
 };
+
+const MALL_PREFIX_RULES = [
+  ['天猫', '天猫'],
+  ['淘宝', '淘宝'],
+  ['手淘', '淘宝'],
+  ['京东', '京东'],
+  ['苏宁', '苏宁'],
+  ['抖音', '抖音'],
+  ['亚马逊', '亚马逊'],
+  ['拼多多', '拼多多'],
+  ['唯品会', '唯品会'],
+  ['得物', '得物'],
+];
 
 let doneCalled = false;
 function safeDone(payload) {
@@ -140,6 +166,21 @@ function parseConfig(env) {
   const refreshHours = Math.max(0, Math.min(168, Number.isFinite(refreshRaw) ? refreshRaw : DEFAULT_REFRESH_HOURS));
   const title = String(env.TITLE || '全网比价').trim() || '全网比价';
   const notifyEnabled = parseBool(env.NOTIFY_ENABLED, true);
+  const perPlatform = parseBool(env.PER_PLATFORM, true);
+  const rawPlatforms = String(env.PLATFORMS == null ? '' : env.PLATFORMS).trim();
+  const platforms = [];
+  if (rawPlatforms && rawPlatforms.toUpperCase() !== 'ALL') {
+    const seenPlat = new Set();
+    splitList(rawPlatforms).forEach((pl) => {
+      const norm = formatMallName(pl);
+      if (norm && !seenPlat.has(norm)) {
+        seenPlat.add(norm);
+        platforms.push(norm);
+      }
+    });
+  } else if (!rawPlatforms) {
+    DEFAULT_PLATFORMS.forEach((pl) => platforms.push(pl));
+  }
   const policy = String(env.POLICY || 'DIRECT').trim();
 
   return {
@@ -152,6 +193,8 @@ function parseConfig(env) {
     refreshHours,
     title,
     notifyEnabled,
+    perPlatform,
+    platforms,
     policy,
   };
 }
@@ -161,6 +204,8 @@ function buildCacheFingerprint(cfg) {
     k: cfg.keywords.map(normalizeCompact),
     e: cfg.excludeWords.slice().sort(),
     m: cfg.minPrice,
+    p: cfg.perPlatform,
+    pl: cfg.platforms,
   });
 }
 
@@ -404,7 +449,44 @@ function matchesUserExclude(row, excludeWords) {
 function formatMallName(mall) {
   const m = String(mall || '').trim();
   if (!m) return '未知平台';
-  return MALL_ALIAS[m] || m;
+  if (MALL_ALIAS[m]) return MALL_ALIAS[m];
+  for (let i = 0; i < MALL_PREFIX_RULES.length; i++) {
+    if (m.indexOf(MALL_PREFIX_RULES[i][0]) === 0) return MALL_PREFIX_RULES[i][1];
+  }
+  if (m.indexOf('海外购') >= 0) return '亚马逊';
+  return m;
+}
+
+function charDisplayWidth(ch) {
+  return ch.codePointAt(0) <= 0x7f ? 1 : 2;
+}
+
+function measureDisplayWidth(str) {
+  const chars = Array.from(String(str || ''));
+  let w = 0;
+  for (let i = 0; i < chars.length; i++) w += charDisplayWidth(chars[i]);
+  return w;
+}
+
+function truncateDisplayWidth(str, maxWidth) {
+  const chars = Array.from(String(str || '').trim());
+  let width = 0;
+  let out = '';
+  for (let i = 0; i < chars.length; i++) {
+    const cw = charDisplayWidth(chars[i]);
+    if (width + cw > maxWidth) {
+      while (out.length > 0 && width > maxWidth - 1) {
+        const arr = Array.from(out);
+        const popped = arr.pop();
+        out = arr.join('');
+        width -= charDisplayWidth(popped);
+      }
+      return out.replace(/[\s·\-/,，]+$/, '') + '…';
+    }
+    out += chars[i];
+    width += cw;
+  }
+  return out;
 }
 
 function compactTitle(title, keyword) {
@@ -424,25 +506,44 @@ function compactTitle(title, keyword) {
   // 精简常见冗余词
   s = s
     .replace(/Apple\s*\/\s*苹果|苹果|Apple/gi, '')
+    .replace(/适用(?:苹果|安卓|iPhone|iPad|Mac|手机|平板|\s|\d)+/gi, ' ')
+    .replace(/适用于|适用/g, ' ')
+    .replace(/无线充电盒版本|无线充电盒/g, '无线充盒')
+    .replace(/有线充电盒/g, '有线充盒')
+    .replace(/USB-C\s*充电盒/gi, 'USB-C盒')
+    .replace(/MagSafe\s*充电盒/gi, 'MagSafe盒')
     .replace(/支持主动降噪/g, '降噪')
     .replace(/主动降噪/g, '降噪')
-    .replace(/无线蓝牙耳机|蓝牙无线耳机|真无线蓝牙耳机|蓝牙耳机|头戴式蓝牙耳机/g, '')
-    .replace(/官方标配|白色|搭配/g, '')
+    .replace(/无线蓝牙耳机|蓝牙无线耳机|真无线蓝牙耳机|头戴式蓝牙耳机|蓝牙耳机|无线耳机|头戴式|半入耳式|入耳式|超长续航/g, ' ')
+    .replace(/官方标配|白色|搭配|版本/g, ' ')
     .replace(/配(?=(?:无线|有线|USB|MagSafe))/gi, '')
-    .replace(/[（）()【】\[\]]/g, ' ')
+    .replace(/[（）()【】\[\]·・]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  if (!s) s = String(title || '').trim();
-  // 控制单行显示长度（适配 iPhone 面板宽度）
-  const chars = Array.from(s);
-  if (chars.length > 14) {
-    s = chars.slice(0, 13).join('') + '…';
+  // 若同时包含充电盒/版本等具体规格词与泛词“降噪”，优先保留规格词避免单行过长
+  const tokensClean = s.split(/\s+/).filter(Boolean);
+  if (tokensClean.length > 1) {
+    const specific = tokensClean.filter((t) => t !== '降噪' && t !== '降噪版' && t !== '降噪款');
+    if (specific.length > 0 && tokensClean.some((t) => /充盒|USB-C盒|MagSafe盒|标准版|\d{4}款/.test(t))) {
+      s = specific.join(' ');
+    }
   }
-  return s;
+
+  if (!s) s = String(title || '').trim();
+  // 按显示宽度控制在约 8~10 单位内（ASCII=1，中文=2），适配 iPhone 单行不换行
+  const maxWidth = 10;
+  const segs = s.split(/\s+/).filter(Boolean);
+  if (segs.length > 1 && measureDisplayWidth(s) > maxWidth) {
+    const first = segs[0];
+    if (measureDisplayWidth(first) >= 4 && measureDisplayWidth(first) <= maxWidth) {
+      return first;
+    }
+  }
+  return truncateDisplayWidth(s, maxWidth);
 }
 
-function filterAndRankRows(rows, keyword, cfg, nowMs) {
+function filterAndRankWithMeta(rows, keyword, cfg, nowMs) {
   const seenKey = new Set();
   const matched = [];
 
@@ -461,6 +562,7 @@ function filterAndRankRows(rows, keyword, cfg, nowMs) {
     if (price == null || price < cfg.minPrice) continue;
 
     const mall = formatMallName(row.article_mall);
+    if (cfg.platforms && cfg.platforms.length > 0 && cfg.platforms.indexOf(mall) < 0) continue;
     const pubTs = Number(row.publish_date_lt) || 0;
     const url = String(row.article_url || '').trim();
     const shortDesc = compactTitle(title, keyword);
@@ -496,7 +598,24 @@ function filterAndRankRows(rows, keyword, cfg, nowMs) {
     return b.pubTs - a.pubTs;
   });
 
-  return deduped;
+  const totalDeals = deduped.length;
+  const platformSet = new Set();
+  const perPlatformItems = [];
+  for (let i = 0; i < deduped.length; i++) {
+    const it = deduped[i];
+    if (!platformSet.has(it.mall)) {
+      platformSet.add(it.mall);
+      perPlatformItems.push(it);
+    }
+  }
+  const platformCount = platformSet.size;
+  const items = cfg.perPlatform ? perPlatformItems : deduped;
+
+  return { items, totalDeals, platformCount };
+}
+
+function filterAndRankRows(rows, keyword, cfg, nowMs) {
+  return filterAndRankWithMeta(rows, keyword, cfg, nowMs).items;
 }
 
 /* ==================== 网络请求 ==================== */
@@ -576,25 +695,25 @@ function mergeRawRows(existing, incoming) {
 
 async function searchDealsForKeyword(keyword, cfg, nowMs) {
   const variants = getQueryVariants(keyword);
-  if (!variants.length) return [];
+  if (!variants.length) return { items: [], totalDeals: 0, platformCount: 0 };
 
   let mergedRows = await fetchKeywordRows(variants[0], cfg.policy);
-  let ranked = filterAndRankRows(mergedRows, keyword, cfg, nowMs);
+  let result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs);
 
   // 先试原词，若有效命中 <3 条则自动补查空格/紧凑变体并合并去重
-  if (ranked.length < MIN_VARIANT_HITS && variants.length > 1) {
+  if (result.items.length < MIN_VARIANT_HITS && variants.length > 1) {
     for (let i = 1; i < variants.length; i++) {
       try {
         const extra = await fetchKeywordRows(variants[i], cfg.policy);
         mergedRows = mergeRawRows(mergedRows, extra);
-        ranked = filterAndRankRows(mergedRows, keyword, cfg, nowMs);
-        if (ranked.length >= MIN_VARIANT_HITS) break;
+        result = filterAndRankWithMeta(mergedRows, keyword, cfg, nowMs);
+        if (result.items.length >= MIN_VARIANT_HITS) break;
       } catch (_) {
         // 变体查询失败不阻断已有主结果
       }
     }
   }
-  return ranked;
+  return result;
 }
 
 /* ==================== 面板与通知渲染 ==================== */
@@ -610,6 +729,9 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
   if (single) {
     const kw = kws[0];
     const items = (itemsByKw && itemsByKw[kw]) || [];
+    const st = (meta.statsByKw && meta.statsByKw[kw]) || null;
+    const totalDeals = st && Number.isFinite(st.totalDeals) ? st.totalDeals : items.length;
+    const platformCount = st && Number.isFinite(st.platformCount) ? st.platformCount : new Set(items.map((x) => x.mall)).size;
     const target = cfg.targets[0] || 0;
     const showItems = items.slice(0, cfg.limit);
 
@@ -634,6 +756,15 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
       ? `${cfg.title} · ${kw} 最低 ¥${formatPrice(showItems[0].price)}`
       : `${cfg.title} · ${kw}`;
 
+    const hasWhitelist = cfg.platforms && cfg.platforms.length > 0;
+    if (hasWhitelist) {
+      const hitSet = new Set(items.map((x) => x.mall));
+      const missingPlats = cfg.platforms.filter((pl) => !hitSet.has(pl));
+      if (missingPlats.length > 0 && missingPlats.length < cfg.platforms.length) {
+        lines.push(`暂无：${missingPlats.join('、')}`);
+      }
+    }
+
     let footer = `更新 ${nowParts.hhmm}`;
     if (target > 0) footer += ` · 目标 ¥${formatPrice(target)}`;
     if (meta.staleError) {
@@ -642,7 +773,11 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     } else if (meta.debounced) {
       footer += ' · 刚刷新请15秒后再试';
     } else if (meta.fromCache) {
-      footer += ` · 缓存${cfg.refreshHours}h`;
+      footer += hasWhitelist ? ` · 已覆盖${platformCount}/${cfg.platforms.length}平台` : ` · 缓存${cfg.refreshHours}h`;
+    } else if (hasWhitelist) {
+      footer += ` · 已覆盖${platformCount}/${cfg.platforms.length}平台`;
+    } else if (cfg.perPlatform) {
+      footer += totalDeals > platformCount ? ` · 共${totalDeals}条/${platformCount}平台` : ` · 共${platformCount}平台`;
     } else {
       footer += ` · 共${items.length}条`;
     }
@@ -659,8 +794,13 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
   // 多商品分组显示
   const perKw = Math.max(2, Math.min(cfg.limit, Math.ceil(cfg.limit / kws.length)));
   let totalMatches = 0;
+  let totalRawDeals = 0;
+  let totalPlatforms = 0;
   kws.forEach((kw, ki) => {
     const items = (itemsByKw && itemsByKw[kw]) || [];
+    const st = (meta.statsByKw && meta.statsByKw[kw]) || null;
+    totalRawDeals += st && Number.isFinite(st.totalDeals) ? st.totalDeals : items.length;
+    totalPlatforms += st && Number.isFinite(st.platformCount) ? st.platformCount : new Set(items.map((x) => x.mall)).size;
     const target = cfg.targets[ki] || 0;
     const showItems = items.slice(0, perKw);
     totalMatches += items.length;
@@ -692,6 +832,8 @@ function buildPanelOutput(cfg, itemsByKw, meta) {
     footer += ' · 刚刷新请15秒后再试';
   } else if (meta.fromCache) {
     footer += ` · 缓存${cfg.refreshHours}h`;
+  } else if (cfg.perPlatform) {
+    footer += totalRawDeals > totalPlatforms ? ` · 共${totalRawDeals}条/${totalPlatforms}平台` : ` · 共${totalPlatforms}平台`;
   } else {
     footer += ` · 共${totalMatches}条`;
   }
@@ -730,6 +872,7 @@ async function runPanel(cfg, nowMs) {
     if (nowMs - lastAttempt < MANUAL_DEBOUNCE_MS) {
       safeDone(buildPanelOutput(cfg, cached.itemsByKw, {
         updatedAt: cached.updatedAt,
+        statsByKw: cached.statsByKw,
         fromCache: true,
         debounced: true,
       }));
@@ -739,6 +882,7 @@ async function runPanel(cfg, nowMs) {
     // 自动加载命中缓存秒开
     safeDone(buildPanelOutput(cfg, cached.itemsByKw, {
       updatedAt: cached.updatedAt,
+      statsByKw: cached.statsByKw,
       fromCache: true,
     }));
     return;
@@ -746,6 +890,7 @@ async function runPanel(cfg, nowMs) {
 
   // 发起联网查询
   const itemsByKw = {};
+  const statsByKw = {};
   let successCount = 0;
   let lastErrMsg = '';
   const fetchAttemptAt = nowMs;
@@ -753,14 +898,18 @@ async function runPanel(cfg, nowMs) {
   for (let i = 0; i < cfg.keywords.length; i++) {
     const kw = cfg.keywords[i];
     try {
-      itemsByKw[kw] = await searchDealsForKeyword(kw, cfg, nowMs);
+      const res = await searchDealsForKeyword(kw, cfg, nowMs);
+      itemsByKw[kw] = res.items;
+      statsByKw[kw] = { totalDeals: res.totalDeals, platformCount: res.platformCount };
       successCount++;
     } catch (err) {
       lastErrMsg = String((err && err.message) || err || '网络异常');
       if (hasValidCache && Array.isArray(cached.itemsByKw[kw])) {
         itemsByKw[kw] = cached.itemsByKw[kw];
+        if (cached.statsByKw && cached.statsByKw[kw]) statsByKw[kw] = cached.statsByKw[kw];
       } else {
         itemsByKw[kw] = [];
+        statsByKw[kw] = { totalDeals: 0, platformCount: 0 };
       }
     }
   }
@@ -770,6 +919,7 @@ async function runPanel(cfg, nowMs) {
       writeStoreJSON(CACHE_KEY, Object.assign({}, cached, { lastFetchAttemptAt: fetchAttemptAt }));
       safeDone(buildPanelOutput(cfg, cached.itemsByKw, {
         updatedAt: cached.updatedAt,
+        statsByKw: cached.statsByKw,
         staleError: true,
         errorAt: nowMs,
       }));
@@ -790,10 +940,12 @@ async function runPanel(cfg, nowMs) {
     updatedAt: nowMs,
     lastFetchAttemptAt: fetchAttemptAt,
     itemsByKw,
+    statsByKw,
   });
 
   safeDone(buildPanelOutput(cfg, itemsByKw, {
     updatedAt: nowMs,
+    statsByKw,
     fromCache: false,
     staleError: partialError,
     errorAt: partialError ? nowMs : 0,
@@ -820,6 +972,7 @@ async function runNotify(cfg, nowMs) {
   const fp = buildCacheFingerprint(cfg);
   const cached = readStoreJSON(CACHE_KEY, null);
   const nextItemsByKw = (cached && cached.key === fp && cached.itemsByKw) ? Object.assign({}, cached.itemsByKw) : {};
+  const nextStatsByKw = (cached && cached.key === fp && cached.statsByKw) ? Object.assign({}, cached.statsByKw) : {};
   let updatedAnyCache = false;
   let stateChanged = false;
 
@@ -829,8 +982,10 @@ async function runNotify(cfg, nowMs) {
     const target = cfg.targets[idx];
     let items;
     try {
-      items = await searchDealsForKeyword(kw, cfg, nowMs);
+      const res = await searchDealsForKeyword(kw, cfg, nowMs);
+      items = res.items;
       nextItemsByKw[kw] = items;
+      nextStatsByKw[kw] = { totalDeals: res.totalDeals, platformCount: res.platformCount };
       updatedAnyCache = true;
     } catch (_) {
       continue;
@@ -868,6 +1023,7 @@ async function runNotify(cfg, nowMs) {
       updatedAt: nowMs,
       lastFetchAttemptAt: nowMs,
       itemsByKw: nextItemsByKw,
+      statsByKw: nextStatsByKw,
     });
   }
   safeDone();
