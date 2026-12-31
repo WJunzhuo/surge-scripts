@@ -39,12 +39,20 @@ return toks.filter(function (t) { return t.length > 0;});
 }
 var ACCESSORY = ["保护套", "保护壳", "手机壳", "耳机套", "耳机壳", "贴膜", "钢化膜", "收纳包", "收纳盒",
 "支架", "挂绳", "贴纸", "数据线", "充电线", "转接头", "耳塞套", "耳帽", "清洁", "防尘",
-"定金", "预付", "预售", "优惠券", "红包", "运费", "补差价", "配件", "单左耳", "单右耳", "左耳", "右耳", "充电仓单"];
+"定金", "预付", "预售", "优惠券", "红包", "运费", "补差价", "配件", "单左耳", "单右耳", "左耳", "右耳", "充电仓单",
+"单件", "每件", "件装", "双装", "两件", "件均", "均价", "月供", "分期", "首付", "租赁", "展示机", "模型机", "适配", "适用于", "兼容"];
 function isRelevant(title, product) {
 var t = norm(title), toks = tokensOf(product);
 if (!toks.length) return false;
+var raw = String(title || "").toLowerCase();
 for (var i = 0; i < toks.length; i++) {
-if (t.indexOf(norm(toks[i])) === -1) return false;
+var tok = norm(toks[i]);
+// 纯数字型号（如 AirPods 5 的 5）不能在标题任意位置命中（5折/15天等），
+// 须与前一个词连写（airpods5）或作为独立数字出现
+if (/^\d+(\.\d+)?$/.test(tok) && i > 0 && /^[a-z]+$/.test(norm(toks[i-1]))) {
+if (t.indexOf(norm(toks[i-1]) + tok) === -1 &&
+!new RegExp("(^|[^0-9])" + tok.replace(".", "\\.") + "(?![0-9折天期月年%件个台套盒包张次])").test(raw)) return false;
+} else if (t.indexOf(tok) === -1) return false;
 }
 var kw = norm(product);
 var bad = ACCESSORY.concat(EXCLUDE_EXTRA);
@@ -55,16 +63,35 @@ return true;
 }
 function parsePrice(text) {
 if (text === null || text === undefined) return null;
-var s = String(text).replace(/,/g, "");
-var m = s.match(/(\d+(?:\.\d+)?)\s*(万)?/);
-if (!m) return null;
-var v = parseFloat(m[1]);
-if (m[2]) v *= 10000;
-if (!isFinite(v) || v < MIN_PRICE || v > 1000000) return null;
-return Math.round(v * 100) / 100;
+var s = String(text).replace(/,/g, "").trim();
+if (!s || s === "-1" || s === "-1.00" || s === "0" || s === "0.00") return null; // 京东 p.3.cn 无价哨兵
+// 收集所有数字候选并按上下文打分，避免把件数/折扣/立减额当价格：
+// "2件装1598元"->1598，"5折499元"->499，"立减100后899"->899，"券后899元"->899
+var cands = [], re = /(\d+(?:\.\d+)?)\s*(万)?/g, m;
+while ((m = re.exec(s)) !== null) {
+var v = parseFloat(m[1]); if (m[2]) v *= 10000;
+var before = s.slice(Math.max(0, m.index - 6), m.index);
+var after = s.slice(m.index + m[0].length, m.index + m[0].length + 4);
+var score = 0;
+if (/[¥￥]\s*$/.test(before)) score += 5;
+if (/^(元|块)/.test(after)) score += 5;
+if (/(券后|实付|到手|现价|售价|价格|低至|仅需|只需|约|¥|￥)\s*$/.test(before)) score += 4;
+if (/^(件|个|折|天|期|月|年|%|人|台|套|盒|包|张|次)/.test(after)) score -= 10; // 件数/折扣/期限
+if (/(立减|减|省|优惠|返|补贴|直降)\s*$/.test(before)) score -= 8; // 优惠金额非售价
+if (/(原价|划线价|参考价)\s*$/.test(before)) score -= 6;
+if (v < 5) score -= 3; // 极小数字多为件数/折扣（真便宜商品靠 MIN_PRICE/中位数过滤兜底）
+cands.push({ v: v, score: score, idx: m.index });
+}
+cands = cands.filter(function (c) { return isFinite(c.v) && c.v >= MIN_PRICE && c.v <= 1000000 && c.score > -10; });
+if (!cands.length) return null;
+cands.sort(function (a, b) { return b.score - a.score || a.idx - b.idx; });
+return Math.round(cands[0].v * 100) / 100;
 }
 function fmtPrice(v) {
-return "¥" + (v % 1 === 0? String(v): v.toFixed(2));
+var str = (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, "");
+var parts = str.split(".");
+parts[0] = parts[0].replace(/\B(?=(\d{3})+(?![0-9]))/g, ",");
+return "¥" + parts.join(".");
 }
 function shortTitle(s, n) {
 s = String(s || "").replace(/\s+/g, " ").trim();
@@ -90,6 +117,7 @@ catch (e) { return done(new Error("解析失败"), []);}
 var out = [];
 rows.forEach(function (r) {
 if (String(r.article_is_sold_out) === "1" || String(r.article_is_timeout) === "1") return;
+if (/件装|双装|两件|\d+\s*件/.test(String(r.article_price || ""))) return; // 多件总价与单件不可比
 var price = parsePrice(r.article_price);
 if (price === null ||!isRelevant(r.article_title, product)) return;
 out.push({
@@ -126,7 +154,7 @@ httpGet("https://p.3.cn/prices/mgets?" + ids,
 if (err2) return done(err2, []);
 var prices = {};
 try {
-JSON.parse(data).forEach(function (p) { prices[String(p.id).replace("J_", "")] = parsePrice(p.p);});
+JSON.parse(data).forEach(function (p) { var v = parseFloat(p.p); if (v > 0) prices[String(p.id).replace("J_", "")] = parsePrice(p.p);});
 } catch (e) { return done(new Error("价格解析失败"), []);}
 var out = [];
 items.forEach(function (i) {
@@ -203,6 +231,12 @@ var k = i.platform + "|" + i.price + "|" + norm(i.title).slice(0, 20);
 if (!seen[k]) { seen[k] = 1; list.push(i);}
 });
 list.sort(function (a, b) { return a.price - b.price;});
+// 价格合理性过滤：远低于中位数的多为单件价/定金/配件/解析错误，远高于的为整箱/套装误报
+if (list.length >= 4) {
+var med = list[Math.floor(list.length / 2)].price;
+var sane = list.filter(function (i) { return i.price >= med * 0.45 && i.price <= med * 3; });
+if (sane.length >= 2) list = sane;
+}
 
 var isCron = (typeof $script!== "undefined" && $script.type === "cron");
 var now = new Date();
@@ -218,6 +252,7 @@ return $done({ title: "比价 · " + PRODUCT, content: empty, style: "alert"});
 
 var lowest = list[0];
 var hist = loadHistory();
+if (hist.lowest && hist.lowest < lowest.price * 0.35) hist = {}; // 旧版误报低价污染，重置
 var isNewLow =!hist.lowest || lowest.price < hist.lowest;
 if (isNewLow) { hist.lowest = lowest.price; hist.lowestDate = stamp; hist.platform = lowest.platform;}
 hist.last = lowest.price; hist.lastDate = stamp;
