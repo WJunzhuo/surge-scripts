@@ -1323,7 +1323,7 @@ async function handleNotify(ctx) {
     subtitle: '',
     body,
   };
-  if (isOwe || isLow) nPayload.url = 'weixin://';
+  if (isOwe || isLow) nPayload.url = 'https://ur.alipay.com/_1UFgMioMDJmVerupLEH0gG';
   ctx.notify(nPayload);
 }
 
