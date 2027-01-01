@@ -421,24 +421,20 @@ let runMode = 'panel';
     notifyLines.push(
       traffic.unlimited ? `${sub.name}：不限量` : `${sub.name}：剩余 ${fmtBytes(traffic.remaining)}`
     );
-    const detailParts = [];
-    if (Number.isFinite(traffic.used)) detailParts.push(`已用 ${fmtBytes(traffic.used)}`);
+    if (Number.isFinite(traffic.used)) block.push(`已用：${fmtBytes(traffic.used)}`);
     const today = todayUsed(sub.url, traffic, now);
-    if (today != null) detailParts.push(`今日 ${fmtBytes(today)}`);
-    if (detailParts.length) block.push(detailParts.join(' · '));
-    const timeParts = [];
+    if (today != null) block.push(`今日：${fmtBytes(today)}`);
     const exp = daysUntil(traffic.expireAt, nowMs);
     if (exp != null) {
       if (exp < 0) {
         worst = 'alert';
-        timeParts.push('已到期');
+        block.push('到期：已到期');
       } else {
-        timeParts.push(exp === 0 ? '今日到期' : `到期 ${exp} 天`);
+        block.push(exp === 0 ? '到期：今日' : `到期：${exp} 天`);
       }
     }
     const reset = resetDays(sub.resetDay, now);
-    if (reset != null) timeParts.push(reset === 0 ? '今日重置' : `重置 ${reset} 天`);
-    if (timeParts.length) block.push(timeParts.join(' · '));
+    if (reset != null) block.push(reset === 0 ? '重置：今日' : `重置：${reset} 天`);
     blocks.push(block);
   }
 
