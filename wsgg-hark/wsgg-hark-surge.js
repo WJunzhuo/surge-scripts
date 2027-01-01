@@ -1350,6 +1350,37 @@ function buildPanelSuccess(p, r, baseTitle) {
   return { title, content: lines.join('\n'), icon: 'bolt.fill', 'icon-color': iconColor };
 }
 
+function appendSecondAccountPanel(panel, list, firstAcc, env, regions, r, baseTitle) {
+  if (!isTruthy(env.SHOW_SECOND_ACCOUNT, false)) return panel;
+  const wanted = clean(env.SGCC_ACCOUNT2);
+  if (!wanted) {
+    panel.content += '\n\n第二户号：未填写，请在模块参数中填写「第二户号」后显示。';
+    return panel;
+  }
+  const selected = pickAccount(list, wanted);
+  if (!selected.acc || selected.miss) {
+    panel.content += '\n\n第二户号未匹配，请检查模块参数。';
+    return panel;
+  }
+  if (selected.acc === firstAcc) {
+    panel.content += '\n\n第二户号与主户号相同，请检查模块参数。';
+    return panel;
+  }
+  const p2 = parse(selected.acc, env, regions);
+  if (!Number.isFinite(p2.balance)) {
+    panel.content += '\n\n第二户号余额暂不可用。';
+    return panel;
+  }
+  p2.count = list.length;
+  p2.index = list.indexOf(selected.acc) + 1;
+  const secondPanel = buildPanelSuccess(p2, r, baseTitle);
+  const tail = accTail(p2.consNo);
+  panel.content += `\n\n第二户号${tail ? `（尾号${tail}）` : ''}\n${secondPanel.content}`;
+  if (p2.owe) panel['icon-color'] = '#FF453A';
+  else if (isLowBalance(p2) && panel['icon-color'] !== '#FF453A') panel['icon-color'] = '#FF9F0A';
+  return panel;
+}
+
 function buildNotifyBody(p, r, isLow) {
   if (p.owe) return `当前欠费 ¥${money(p.balance)}，请及时充值`;
   return isLow
@@ -1501,7 +1532,9 @@ async function main() {
   p.miss = picked.miss;
   p.count = r.cache.list.length;
   p.index = r.cache.list.indexOf(picked.acc) + 1;
-  safeDone(buildPanelSuccess(p, r, baseTitle));
+  const panel = buildPanelSuccess(p, r, baseTitle);
+  appendSecondAccountPanel(panel, r.cache.list, picked.acc, env, regions, r, baseTitle);
+  safeDone(panel);
 }
 
 main().catch((err) => {
