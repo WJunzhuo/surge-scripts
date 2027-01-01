@@ -51,6 +51,10 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 4. 打开 **外部资源** 页面并点击 **更新**，确保模块配套脚本已下载。
 5. 回到 Surge 首页/概览查看新增的 `[Panel]` 卡片；点击卡片可手动刷新。
 
+### 导入仓库中的主配置
+
+如需在 Surge 中导入仓库现有主配置，可点击[在 Surge 中导入主配置](surge:///install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf)。此链接只读取并导入仓库文件，不会修改仓库中的配置文件。
+
 ## 各模块参数编辑
 
 以下参数在 Surge 模块编辑页中按字段 ID 配置。本轮新增的通知计划与开关使用英文 snake_case ID，说明和注释保留中文；其他既有字段名保持不变，以免影响已保存的参数。只需编辑实际要用的字段；未特别说明的可选字段保持默认或留空即可。
