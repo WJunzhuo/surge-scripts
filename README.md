@@ -1,132 +1,128 @@
 # surge-scripts
 
-Surge 面板与通知模块合集，模块和脚本均为上游仓库转换而来！
+Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` 与配套脚本。公开仓库不包含任何个人隐私数据、手机号、密码、密钥、证书或真实订阅链接。
+
+## 目录结构
+
+```text
+.
+├── README.md
+├── config/
+│   └── Surge-merged.conf
+├── china-mobile-hark/
+│   ├── china-mobile-hark-surge.sgmodule
+│   └── china-mobile-hark-surge.js
+├── holiday-countdown/
+│   ├── holiday-countdown-surge.sgmodule
+│   └── holiday-countdown-surge.js
+├── oil-widget/
+│   ├── oil-widget-surge.sgmodule
+│   └── oil-widget-surge.js
+├── sub-traffic-hark-v2/
+│   ├── sub-traffic-hark-v2-surge.sgmodule
+│   └── sub-traffic-hark-v2-surge.js
+└── wsgg-hark/
+    ├── wsgg-hark-surge.sgmodule
+    ├── wsgg-hark-surge.js
+    └── wsgg-provinces.json
+```
+
+---
 
 ## 模块一览与上游仓库
 
-| 模块目录 | 功能概述 | `.sgmodule` 安装链接 | 上游仓库 |
+| 模块目录 | 功能概述 | 上游仓库 | `.sgmodule` Raw 安装链接 |
 | --- | --- | --- | --- |
-| `china-mobile-hark/` | 中国移动话费/流量/语音面板、保活、低余额提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fchina-mobile-hark%2Fchina-mobile-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule) | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） |
-| `sub-traffic-hark-v2/` | 最多 4 个订阅流量监控、每日汇总通知 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fsub-traffic-hark-v2%2Fsub-traffic-hark-v2-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule) | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） |
-| `wsgg-hark/` | 网上国网电费余额、用电量、阶梯电价面板 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule) | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） |
-| `oil-widget/` | 各省市 92/95/98/0# 油价、调价提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule) | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） |
-| `holiday-countdown/` | 节日/节气倒计时（纯本地）、节前提醒 | [点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule) | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） |
+| `china-mobile-hark/` | 中国移动话费/流量/语音仪表盘、登录与 Cookie 捕获、12 小时保活、低余额/每周日通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule` |
+| `sub-traffic-hark-v2/` | 最多 4 个代理订阅流量监控面板、今日已用与重置/到期倒计时、每日 20:00 简洁汇总通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule` |
+| `wsgg-hark/` | 网上国网电费余额、昨日/本月/上月用电与 31 省阶梯电价面板、定时静默刷新与可选余额通知 | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule` |
+| `oil-widget/` | 全国各省市 92/95/98/0# 实时油价面板、3 天内调价提醒（去重）、每周日 20:00 简洁周报 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule` |
+| `holiday-countdown/` | 公历节日、24 节气与传统节日倒计时面板（纯本地零流量）、每晚 19:30 节前提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule` |
 
-主配置模板：[点击安装到 Surge](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf) · [Raw](https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/config/Surge-merged.conf)
+---
 
-## 两种添加方式
+## 添加模块
 
-你可以任选其一，**不要**同时在模块和主配置文件 `.conf` 里重复添加同一个模块，否则会产生重复面板和重复推送。
+本仓库统一通过独立的 `.sgmodule` 模块安装。每个模块可单独启用和编辑参数；不要重复安装同一个模块，以免出现重复面板或通知。
 
-### 方式一：直接安装 `.sgmodule` 模块（推荐新手）
+### 方式一：直接安装 `.sgmodule` 模块
 
-在上表点击「点击安装到 Surge」，经跳转页打开 Surge 安装（若未跳转，复制 Raw 链接到 Surge → 模块 → 安装新模块 粘贴） → 开启模块 → 填参数（手机号/订阅链接/省份等，开关填 `true`/`false`）→ 外部资源点更新 → 首页看面板，点击卡片可手动刷新。
+1. **复制安装链接**：在上方模块一览中找到需要的模块，复制对应的 Raw 链接。
+2. **导入模块**：
+   - **Surge iOS**：打开 Surge → **设置**（或配置页中的 **模块**）→ **模块** → 右上角 **安装新模块** → 粘贴 Raw 链接并确认。
+   - **Surge Mac**：打开 Surge → **模块（Modules）** → **安装新模块（Install New Module...）** → 粘贴 Raw 链接并确认。
+3. **开启并编辑参数**：在模块列表启用模块，点模块右侧的信息/编辑按钮进入 **模块参数（Arguments）**，按下方该模块的说明填写并保存。
+4. **更新外部资源**：打开 **外部资源** 页面并点 **更新**，确保模块配套脚本已下载。
+5. **查看面板**：回到 Surge 首页/概览查看新增的 `[Panel]` 卡片；点卡片可手动刷新。
 
-### 方式二：直接在主配置文件 `.conf` 中配合脚本添加
+## 各模块参数编辑
 
-适合统一维护 `.conf` 或自定义定时/策略的用户。填写前先看 3 条通用规则：
-
-1. **参数分隔符不要混用**：
-   - `china-mobile-hark` **只能用 `&`** 分隔，并且脚本会对参数值做 URL 解码。
-   - `sub-traffic-hark-v2` **只能用 `#@#`** 分隔，以便安全传递带 `&`、`=`、`%` 的订阅链接。
-   - `wsgg-hark`、`oil-widget`、`holiday-countdown` **优先使用 `#@#`** 分隔（没有 `#@#` 时才回退 `&`）；传入含特殊字符的密码时**必须用 `#@#`**，且不要对密码做 URL 编码。
-2. **引号写法**：在 `.conf` 中把整段 `argument` 用英文双引号包起来（`argument="..."`），**单个参数值外侧不要再额外加引号**。
-3. **主配置 `[MITM]` 不要写 `%APPEND%`**：`%APPEND%` 只是 `.sgmodule` 用来向现有配置追加域名的语法；直接写进主配置文件 `.conf` 的 `[MITM] hostname = ...` 时**绝对不要带 `%APPEND%`**，否则会导致域名解析失效。如果已有其他域名，直接用英文逗号追加到同一行末尾即可。
-
-## 各模块配合使用与 `.conf` 示例
-
-请将示例中的 `<...>` 占位符替换为你的真实值。各模块具体参数说明见对应 `.sgmodule` 文件内的 `#!arguments-desc`。
+以下参数名称对应 Surge 模块编辑页面中显示的中文名称。只需编辑实际要用的字段；未特别说明的可选字段保持默认或留空即可。
 
 ### 1. 中国移动仪表盘与通知（`china-mobile-hark/`）
 
-- **分隔符**：仅 `&`
-- **默认定时**：保活 `0 8,20 * * *`；通知 `0 20 * * *`（欠费或 `<20` 元每天提醒充值，`>=20` 元每周日推送简洁余额）
+在 Surge 中打开 **中国移动** 模块的参数编辑页：
 
-```ini
-[Panel]
-中国移动仪表盘 = title=中国移动,content=等待首次刷新（点击手动更新）,script-name=中国移动面板-Hark,update-interval=86400
+| 参数 | 填写说明 |
+| --- | --- |
+| 手机号 | 填写 11 位中国移动手机号，首次使用必填。 |
+| 自动抓包 | `true` 时打开中国移动 App 自动更新登录信息；默认 `true`。 |
+| 每次抓包通知 | `true` 时每次捕获登录信息都通知；默认 `false`，仅首次捕获或会话恢复时提示。 |
+| 显示已用流量 | `true` 显示已用流量，`false` 显示剩余流量；默认 `false`。 |
+| 面板标题 | 设置首页面板标题；默认「中国移动」。 |
+| 调试模式 | `true` 时在面板显示调试信息；默认 `false`。 |
 
-[Script]
-中国移动面板-Hark = type=generic,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=20,argument="mode=panel&phone=<你的手机号>&show_used_flow=false&title=中国移动&debug=false"
-中国移动保活-Hark = type=cron,cronexp="0 8,20 * * *",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=keepalive&phone=<你的手机号>&show_used_flow=false&debug=false"
-中国移动通知-Hark = type=cron,cronexp="0 20 * * *",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=notify&phone=<你的手机号>&show_used_flow=false&title=中国移动&debug=false"
-中国移动登录捕获-Hark = type=http-request,pattern=(?i)^https?:\/\/(client\.app\.coc\.10086\.cn(:\d+)?\/biz-orange\/[a-z]{2}\/[^?]*(autoLogin|refreshSession)|10086\.online-cmcc\.cn(:\d+)?[^?]*(autoLogin|refreshSession|\/login)),script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,requires-body=true,max-size=1048576,timeout=15,argument="mode=capture-request&capture=true&capture_notify=false&phone=<你的手机号>&debug=false"
-中国移动Cookie捕获-Hark = type=http-response,pattern=(?i)^https?:\/\/(client\.app\.coc\.10086\.cn(:\d+)?\/biz-orange\/[a-z]{2}\/[^?]*(autoLogin|refreshSession)|10086\.online-cmcc\.cn(:\d+)?[^?]*(autoLogin|refreshSession|\/login)),script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,requires-body=false,timeout=10,argument="mode=capture-response&capture=true&capture_notify=false&debug=false"
-
-[MITM]
-# 重要：主配置文件中不要写 %APPEND%！若已有其他域名，用英文逗号接在后面
-hostname = client.app.coc.10086.cn, 10086.online-cmcc.cn
-```
-
-> 首次使用：开启 Surge 的 MITM 并安装、信任 Surge CA 证书 → 填入 11 位手机号 → 打开「中国移动」App 用短信验证码登录一次即可自动捕获会话。
+首次使用时，在手机上完成 Surge MITM 与证书设置，再打开中国移动 App 登录一次以捕获会话。
 
 ### 2. 多订阅流量监控（`sub-traffic-hark-v2/`）
 
-- **分隔符**：仅 `#@#`
-- **默认定时**：面板每 2 小时刷新；通知每天 `20:00`（`0 20 * * *`）推送简洁剩余流量汇总
+在 Surge 中打开 **订阅流量** 模块的参数编辑页。填写订阅 1；订阅 2 至订阅 4 均为可选，可按需配置：
 
-```ini
-[Panel]
-SubTrafficHark = title="订阅流量",content="点刷新读取订阅流量",style=info,script-name=SubTrafficHark,update-interval=7200
+| 参数 | 填写说明 |
+| --- | --- |
+| 订阅1地址 至 订阅4地址 | 对应订阅的完整 `http://` 或 `https://` 链接；至少填写订阅1地址。 |
+| 订阅1名称 至 订阅4名称 | 面板显示名称；留空时使用「订阅 1」至「订阅 4」。 |
+| 订阅1重置日 至 订阅4重置日 | 填每月流量重置日期 `1`–`31`；留空则不显示重置倒计时。 |
+| 订阅1总量GB 至 订阅4总量GB | 仅当订阅接口只返回剩余流量、没有总量时用于估算；一般留空即可。 |
+| 面板标题 | 设置面板与汇总通知标题；默认「订阅流量」。 |
+| 自定义UA | 自定义获取订阅时使用的 User-Agent；留空会自动尝试常见客户端标识。 |
 
-[Script]
-SubTrafficHark = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.js,argument="SUB1_URL=<订阅链接1>#@#SUB1_NAME=订阅A#@#SUB1_RESET_DAY=1#@#SUB1_TOTAL_GB=#@#SUB2_URL=<订阅链接2>#@#SUB2_NAME=订阅B#@#SUB2_RESET_DAY=15#@#SUB2_TOTAL_GB=#@#WIDGET_TITLE=订阅流量#@#SUBSCRIPTION_USER_AGENT=#@#MODE=panel"
-SubTrafficNotify = type=cron,cronexp="0 20 * * *",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.js,argument="SUB1_URL=<订阅链接1>#@#SUB1_NAME=订阅A#@#SUB1_RESET_DAY=1#@#SUB1_TOTAL_GB=#@#SUB2_URL=<订阅链接2>#@#SUB2_NAME=订阅B#@#SUB2_RESET_DAY=15#@#SUB2_TOTAL_GB=#@#WIDGET_TITLE=订阅流量#@#SUBSCRIPTION_USER_AGENT=#@#MODE=notify"
-```
+### 3. 网上国网电费面板（`wsgg-hark/`）
 
-### 3. 网上国网电费面板与通知（`wsgg-hark/`）
+在 Surge 中打开 **网上国网** 模块的参数编辑页：
 
-- **分隔符**：推荐 `#@#`（密码原样填入，勿做 URL 编码）
-- **默认定时**：后台刷新 `17 */6 * * *`；通知 `0 20 * * *`（欠费或 `<20` 元每天提醒充值，`>=20` 元每周日推送简洁电费余额）
-
-```ini
-[Panel]
-WsggHark = title="网上国网",content="等待首次刷新（点击手动更新）",style=info,script-name=WsggHarkPanel,update-interval=21600
-
-[Script]
-WsggHarkPanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME=<你的手机号>#@#SGCC_PASSWORD=<你的密码>#@#SGCC_SMS=#@#SGCC_ACCOUNT=<户号或尾号>#@#SGCC_REGION=<省份>#@#SGCC_POLICY=DIRECT#@#SGCC_CHANNEL=auto#@#SGCC_REFRESH=24#@#WIDGET_TITLE=网上国网#@#NOTIFY_ON_ERROR=true#@#MODE=panel"
-WsggHarkRefresh = type=cron,cronexp="17 */6 * * *",wake-system=false,timeout=90,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME=<你的手机号>#@#SGCC_PASSWORD=<你的密码>#@#SGCC_SMS=#@#SGCC_ACCOUNT=<户号或尾号>#@#SGCC_REGION=<省份>#@#SGCC_POLICY=DIRECT#@#SGCC_CHANNEL=auto#@#SGCC_REFRESH=24#@#WIDGET_TITLE=网上国网#@#NOTIFY_ON_ERROR=true#@#MODE=refresh"
-WsggHarkNotify = type=cron,cronexp="0 20 * * *",wake-system=true,timeout=60,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.js,argument="SGCC_USERNAME=<你的手机号>#@#SGCC_PASSWORD=<你的密码>#@#SGCC_SMS=#@#SGCC_ACCOUNT=<户号或尾号>#@#SGCC_REGION=<省份>#@#SGCC_POLICY=DIRECT#@#SGCC_CHANNEL=auto#@#SGCC_REFRESH=24#@#WIDGET_TITLE=网上国网#@#NOTIFY_ON_ERROR=true#@#MODE=notify"
-```
+| 参数 | 填写说明 |
+| --- | --- |
+| 国网手机号 | 网上国网 App 登录手机号，必填。 |
+| 国网密码 | 网上国网 App 登录密码，必填；按原样填写，不要做 URL 编码。 |
+| 短信验证码 | 仅首次新设备登录要求验证时填写 6 位验证码，平时留空。 |
+| 户号 | 多户号时填写完整户号、户号尾号，或 `#2` 表示第 2 个户号；留空显示第 1 个户号。 |
+| 省份 | 填电力账户所在省份；默认「北京」。 |
+| 请求策略 | 默认 `DIRECT`，通常无需修改。 |
+| 取数通道 | `auto`（默认，优先 App 通道，受限时切网页）、`app`（仅 App）或 `web`（仅网页）。 |
+| 刷新间隔小时 | 设置缓存刷新间隔，默认 6 小时；可按需设为 `6`、`12` 或 `24`。 |
+| 面板标题 | 设置面板与通知标题；默认「网上国网」。 |
+| 异常提醒 | 定时刷新遇到短信验证或登录信息错误时是否通知；默认 `true`。 |
 
 ### 4. 全国实时油价面板与通知（`oil-widget/`）
 
-- **分隔符**：推荐 `#@#`
-- **默认定时**：面板每 6 小时刷新；调价检查每天 `09:30`（`30 9 * * *`，仅距调价 3 天内且达 50 元/吨门槛时推送）；周报每周日 `20:00`（`0 20 * * 0`）推送简洁 `92#` / `95#` 油价
+在 Surge 中打开 **油价** 模块的参数编辑页：
 
-```ini
-[Panel]
-OilPrice = title="油价",content="点击刷新获取油价",style=info,script-name=OilPricePanel,update-interval=21600
+| 参数 | 填写说明 |
+| --- | --- |
+| 城市或省份 | 填要查询的位置，例如「广东-深圳」「四川成都」「北京」或「海口」；默认「海口」。 |
+| 调价提醒 | 是否开启调价提醒；仅在距调价 3 天内且预测变化达到每吨 50 元时提醒；默认 `true`。 |
+| 请求策略 | 国内油价站点请求策略；默认 `DIRECT`，通常无需修改。 |
+| 面板标题 | 自定义面板与周通知标题；留空时自动使用城市名。 |
+| 失败提醒 | 周通知获取油价失败时是否发送提示；默认 `true`。 |
 
-[Script]
-OilPricePanel = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION=<省份城市>#@#OIL_NOTIFY=true#@#OIL_POLICY=DIRECT#@#OIL_TITLE=#@#NOTIFY_ON_ERROR=true#@#MODE=panel"
-OilAdjustNotify = type=cron,cronexp="30 9 * * *",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION=<省份城市>#@#OIL_NOTIFY=true#@#OIL_POLICY=DIRECT#@#OIL_TITLE=#@#NOTIFY_ON_ERROR=true#@#MODE=adjust"
-OilWeeklyNotify = type=cron,cronexp="0 20 * * 0",wake-system=true,timeout=30,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.js,argument="OIL_REGION=<省份城市>#@#OIL_NOTIFY=true#@#OIL_POLICY=DIRECT#@#OIL_TITLE=#@#NOTIFY_ON_ERROR=true#@#MODE=weekly"
-```
+### 5. 节日倒计时（`holiday-countdown/`）
 
-### 5. 节日倒计时小组件（`holiday-countdown/`）
+在 Surge 中打开 **节日倒计时** 模块的参数编辑页：
 
-- **分隔符**：推荐 `#@#`
-- **默认定时**：面板每小时刷新（纯本地算法，零流量）；通知每天 `19:30`（`30 19 * * *`），仅次日命中已开启类别的节日或节气时推送 `明天是“<节日名>”不要错过`
-
-```ini
-[Panel]
-HolidayCountdown = title="节日倒计时",content="点击刷新查看节日倒计时",style=info,script-name=HolidayCountdownPanel,update-interval=3600
-
-[Script]
-HolidayCountdownPanel = type=generic,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS=true#@#SHOW_TERMS=true#@#SHOW_TRADITIONAL=true#@#TITLE=节日倒计时#@#MODE=panel"
-HolidayCountdownNotify = type=cron,cronexp="30 19 * * *",wake-system=true,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS=true#@#SHOW_TERMS=true#@#SHOW_TRADITIONAL=true#@#TITLE=节日倒计时#@#MODE=notify"
-```
-
-## 常见注意事项与排错
-
-1. **刚添加或更新后提示「未就绪」/ 脚本空跑**：添加模块或修改远程 `script-path` 后，请先到 Surge **外部资源 → 更新**，让 Surge 把最新 `.js` 缓存到本地后再点击首页 `[Panel]` 卡片刷新。
-2. **GitHub Raw CDN 缓存延迟（约 5 分钟）**：`raw.githubusercontent.com` 存在约 5 分钟边缘缓存；需要马上生效时，可将 `main` 临时替换为对应的固定 commit URL。
-3. **主配置 `.conf` 里不要写 `%APPEND%`**：`%APPEND%` 仅在 `.sgmodule` 中生效；把中国移动的 `[MITM] hostname` 直接粘贴到主配置 `.conf` 时，必须写成 `hostname = client.app.coc.10086.cn, 10086.online-cmcc.cn`。
-4. **隐私与安全**：手机号、密码、短信验证码、真实订阅链接、CA 证书、API 密钥等敏感信息**只保存在本地设备**，切勿提交到公开仓库。
-5. **请求级直连策略**：网上国网与国内油价查询站点容易对代理 IP 限流或拒绝连接，两个脚本默认在请求级别使用 `DIRECT` 直连（不影响其他分流规则），一般无需改动。
-6. **高频报错速查**：
-   - **中国移动提示未捕获或登录已过期**：确认 MITM 已开启、CA 证书已信任且 `hostname` 未漏配，打开「中国移动」App 用短信验证码登录一次即可。
-   - **网上国网提示 `4006` / `S1009` / `RK001` / `RK008`**：`4006` 需在 `SGCC_SMS` 填入 6 位短信验证码刷新一次；`S1009` 会自动冷却 12 小时并改走网页通道；`RK001` 为网页当日登录额度用完，次日恢复；`RK008` 需先在官方 App 登录一次。
-   - **多订阅读取失败或百分比不准**：确认 URL 以 `http://` 或 `https://` 开头且用 `#@#` 分隔；必要时填 `SUBSCRIPTION_USER_AGENT`（如 `clash.meta`）或 `SUB1_TOTAL_GB`。
-   - **油价提示无法识别城市**：检查 `OIL_REGION` 写法（如 `广东-深圳`、`四川成都`、`北京`、`海口`）。
+| 参数 | 填写说明 |
+| --- | --- |
+| 显示公历节日 | 是否显示并提醒元旦、劳动节、国庆节等公历节日；默认 `true`。 |
+| 显示24节气 | 是否显示并提醒二十四节气；默认 `true`。 |
+| 显示传统节日 | 是否显示并提醒春节、端午、中秋以及母亲节、父亲节等；默认 `true`。 |
+| 面板标题 | 设置首页面板标题；默认「节日倒计时」。 |
