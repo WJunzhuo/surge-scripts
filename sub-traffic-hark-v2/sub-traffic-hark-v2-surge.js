@@ -379,7 +379,7 @@ let runMode = 'panel';
     })
   );
 
-  const lines = [];
+  const blocks = [];
   const notifyLines = [];
   let worst = 'good';
   let failCount = 0;
@@ -389,14 +389,14 @@ let runMode = 'panel';
     if (invalidUrl) {
       failCount += 1;
       worst = 'alert';
-      lines.push(`${sub.name}：链接格式无效（需以 http/https 开头）`);
+      blocks.push([`【${sub.name}】链接格式无效（需以 http/https 开头）`]);
       notifyLines.push(`${sub.name}：链接无效`);
       continue;
     }
     if (!traffic) {
       failCount += 1;
       worst = 'alert';
-      lines.push(formatFailure(sub.name, item));
+      blocks.push([`【${formatFailure(sub.name, item)}】`]);
       notifyLines.push(`${sub.name}：读取失败`);
       continue;
     }
@@ -414,31 +414,44 @@ let runMode = 'panel';
         ? Math.max(0, Math.min(100, Math.round((traffic.remaining / traffic.total) * 100)))
         : null;
     if (pct != null && pct <= 10) worst = 'alert';
-    const parts = [`${sub.name}：剩余 ${fmtBytes(traffic.remaining)}${pct != null ? ` (${pct}%)` : ''}`];
+    const remaining = traffic.unlimited
+      ? '不限量'
+      : `剩余 ${fmtBytes(traffic.remaining)}${pct != null ? `（${pct}%）` : ''}`;
+    const block = [`【${sub.name}】${remaining}`];
     notifyLines.push(
       traffic.unlimited ? `${sub.name}：不限量` : `${sub.name}：剩余 ${fmtBytes(traffic.remaining)}`
     );
-    if (Number.isFinite(traffic.used)) parts.push(`已用 ${fmtBytes(traffic.used)}`);
+    const detailParts = [];
+    if (Number.isFinite(traffic.used)) detailParts.push(`已用 ${fmtBytes(traffic.used)}`);
     const today = todayUsed(sub.url, traffic, now);
-    if (today != null) parts.push(`今日 ${fmtBytes(today)}`);
+    if (today != null) detailParts.push(`今日 ${fmtBytes(today)}`);
+    if (detailParts.length) block.push(detailParts.join(' · '));
+    const timeParts = [];
     const exp = daysUntil(traffic.expireAt, nowMs);
     if (exp != null) {
       if (exp < 0) {
         worst = 'alert';
-        parts.push('已到期');
+        timeParts.push('已到期');
       } else {
-        parts.push(exp === 0 ? '今日到期' : `到期 ${exp} 天`);
+        timeParts.push(exp === 0 ? '今日到期' : `到期 ${exp} 天`);
       }
     }
     const reset = resetDays(sub.resetDay, now);
-    if (reset != null) parts.push(reset === 0 ? '今日重置' : `重置 ${reset} 天`);
-    lines.push(parts.join(' · '));
+    if (reset != null) timeParts.push(reset === 0 ? '今日重置' : `重置 ${reset} 天`);
+    if (timeParts.length) block.push(timeParts.join(' · '));
+    blocks.push(block);
   }
 
+  const lines = [];
+  blocks.forEach((block, index) => {
+    if (index) lines.push('');
+    lines.push(...block);
+  });
   if (failCount === subs.length) worst = 'error';
   const finishNow = new Date();
   const fhh = String(finishNow.getHours()).padStart(2, '0');
   const fmm = String(finishNow.getMinutes()).padStart(2, '0');
+  if (lines.length) lines.push('');
   lines.push(`更新 ${finishNow.getMonth() + 1}-${finishNow.getDate()} ${fhh}:${fmm}`);
 
   const iconColor = worst === 'error' ? '#FF3B30' : worst === 'alert' ? '#FF9500' : '#0A84FF';
