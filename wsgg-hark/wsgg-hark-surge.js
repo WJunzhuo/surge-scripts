@@ -1309,32 +1309,36 @@ function tierSummary(p) {
 }
 
 function accountSectionLines(p, label) {
-  const meta = [];
   const tail = accTail(p.consNo);
-  if (tail) meta.push(`尾号${tail}`);
-  if (p.count > 1) meta.push(`${p.index}/${p.count}`);
-  meta.push(p.via === 'web' ? '网页通道' : 'App通道');
-
+  const channel = p.via === 'web' ? '网页通道' : 'App通道';
   const balance = p.owe ? `欠费 ¥${money(p.balance)}` : `余额 ¥${money(p.balance)}`;
   const balanceMeta = [];
   if (Number.isFinite(p.days)) balanceMeta.push(`预计可用 ${fmt(p.days, 0)} 天`);
-  else if (p.billDate) balanceMeta.push(`截至 ${p.billDate}`);
   if (!p.owe && isLowBalance(p)) balanceMeta.push('低余额');
 
   const yDate = p.yesterdayKey ? `（${mmdd(p.yesterdayKey)}）` : '';
-  const usage = `用电：${dayWord(p.yesterdayKey)}${yDate} ${fmt(p.yesterday)}度 · 本月 ${fmt(p.monthUse)}度`;
+  const yesterday = `${dayWord(p.yesterdayKey)}用电：${fmt(p.yesterday)}度${yDate}`;
   const lm = p.lastMonth;
   const lmText = lm
     ? `${fmt(lm.v, 0)}度${Number.isFinite(lm.cost) ? `（¥${money(lm.cost)}）` : ''}`
     : '--';
   const lines = [
-    `【${label}${meta.length ? ` · ${meta.join(' · ')}` : ''}】`,
+    `【${label}】${tail ? `尾号 ${tail} · ` : ''}${channel}`,
     [balance, ...balanceMeta].join(' · '),
-    usage,
-    `上月：${lmText}`,
+    ...(Number.isFinite(p.days) || !p.billDate ? [] : [`余额数据截至：${p.billDate}`]),
+    yesterday,
+    `本月：${fmt(p.monthUse)}度 · 上月：${lmText}`,
   ];
   const tLine = tierSummary(p);
-  if (tLine) lines.push(`电价：${tLine}`);
+  if (tLine) {
+    const match = tLine.match(/^(.*?)（(.*?)）$/);
+    if (match) {
+      lines.push(`省市：${match[1]}`);
+      lines.push(`阶梯进度：${match[2]}`);
+    } else {
+      lines.push(`省市：${tLine}`);
+    }
+  }
   return lines;
 }
 
@@ -1342,33 +1346,31 @@ function buildPanelSuccess(p, r, baseTitle) {
   const balText = `${p.owe ? '欠' : ''}¥${money(p.balance)}`;
   const title = Number.isFinite(p.balance) ? `${baseTitle} · ${balText}` : baseTitle;
   const iconColor = p.owe ? '#FF453A' : (isLowBalance(p) || r.error ? '#FF9F0A' : '#30D158');
-  return { title, content: accountSectionLines(p, '主户号').join('\n'), icon: 'bolt.fill', 'icon-color': iconColor };
+  return { title, content: accountSectionLines(p, '户号1').join('\n'), icon: 'bolt.fill', 'icon-color': iconColor };
 }
 
 function appendSecondAccountPanel(panel, list, firstAcc, env, regions) {
   if (!isTruthy(env.SHOW_SECOND_ACCOUNT, false)) return panel;
   const wanted = clean(env.SGCC_ACCOUNT2);
   if (!wanted) {
-    panel.content += '\n\n【第二户号】请填写模块参数「第二户号」后显示。';
+    panel.content += '\n\n【户号2】请填写模块参数「第二户号」后显示。';
     return panel;
   }
   const selected = pickAccount(list, wanted);
   if (!selected.acc || selected.miss) {
-    panel.content += '\n\n【第二户号】未匹配，请检查模块参数。';
+    panel.content += '\n\n【户号2】未匹配，请检查模块参数。';
     return panel;
   }
   if (selected.acc === firstAcc) {
-    panel.content += '\n\n【第二户号】与主户号相同，请检查模块参数。';
+    panel.content += '\n\n【户号2】与户号1相同，请检查模块参数。';
     return panel;
   }
   const p2 = parse(selected.acc, env, regions);
   if (!Number.isFinite(p2.balance)) {
-    panel.content += '\n\n【第二户号】余额暂不可用。';
+    panel.content += '\n\n【户号2】余额暂不可用。';
     return panel;
   }
-  p2.count = list.length;
-  p2.index = list.indexOf(selected.acc) + 1;
-  panel.content += `\n\n${accountSectionLines(p2, '第二户号').join('\n')}`;
+  panel.content += `\n\n${accountSectionLines(p2, '户号2').join('\n')}`;
   if (p2.owe) panel['icon-color'] = '#FF453A';
   else if (isLowBalance(p2) && panel['icon-color'] !== '#FF453A') panel['icon-color'] = '#FF9F0A';
   return panel;
@@ -1536,8 +1538,6 @@ async function main() {
 
   const p = parse(picked.acc, env, regions);
   p.miss = picked.miss;
-  p.count = r.cache.list.length;
-  p.index = r.cache.list.indexOf(picked.acc) + 1;
   const panel = buildPanelSuccess(p, r, baseTitle);
   appendSecondAccountPanel(panel, r.cache.list, picked.acc, env, regions);
   appendPanelStatus(panel, r, p);
