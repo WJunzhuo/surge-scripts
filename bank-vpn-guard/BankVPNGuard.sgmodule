@@ -1,7 +1,7 @@
 #!name=银行金融 防 VPN 检测（Surge）
 #!desc=银行、支付与证券域名直连、真实 IP、指定 DNS 与免 MITM；真实 IP 需 Surge 接管 DNS，建设银行原来源注明实测无效。
 #!arguments=bank_dns:system,custom_domain:example.invalid
-#!arguments-desc=bank_dns：system、阿里云 DoH 或 DNSPod DoH；custom_domain：补充根域名，不带协议或通配符。
+#!arguments-desc=中文配置说明：bank_dns（银行域名 DNS 设置）默认 system（系统 DNS），也可填阿里云的 DoH 或 DNSPod 的 DoH；custom_domain（自定义根域名）默认 example.invalid（示例占位值），请替换为实际根域名，不带协议或通配符。bank_dns 和 custom_domain 是 Surge 必需的参数标识，须按原样保留。
 # 来源：your98k/Rule-Hub Stash 原版 https://raw.githubusercontent.com/your98k/Rule-Hub/main/Stash/BankVPNGuard.stoverride
 # 转换：Stash fake-ip-filter -> Surge always-real-ip；nameserver-policy -> [Host] server:；保留 DIRECT 与 MITM 排除。
 # category-bank-cn 依据 Surge Geosite 转换服务生成当前静态域名条目；Surge 模块不原生读取 Stash GEOSITE。
