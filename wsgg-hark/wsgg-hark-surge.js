@@ -1473,7 +1473,8 @@ async function main() {
     }
     const nTitle = p.owe ? `${baseTitle} · 欠费` : (isLow ? `${baseTitle} · 余额偏低` : baseTitle);
     const nPayload = { title: nTitle, subtitle: '', body: buildNotifyBody(p, r, isLow) };
-    if (p.owe || isLow) nPayload.url = 'weixin://';
+    if (isLow) nPayload.url = 'alipays://platformapi/startapp?appId=2021001164644764';
+    else if (p.owe) nPayload.url = 'weixin://';
     ctx.notify(nPayload);
     safeDone();
     return;
