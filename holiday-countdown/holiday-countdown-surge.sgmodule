@@ -1,11 +1,11 @@
 #!name=节日倒计时小组件
 #!desc=显示公历节日、24节气及传统节日（农历节日与母亲节、父亲节）倒计时，按天数排序；节日前夕通知可开关并自定义计划，默认每天 19:30 检查次日是否为已开启类别的节日或节气。由 Egern Holiday_Countdown 模块移植为 Surge 原生 Panel + Cron 脚本。
 #!category=工具
-#!version=1.2.1
+#!version=1.2.2
 #!date=2027-01-01
 #!system=ios
-#!arguments=显示公历节日:true,显示24节气:true,显示传统节日:true,面板标题:节日倒计时,holiday_on:true,holiday_cron:"30 19 * * *"
-#!arguments-desc=显示公历节日：元旦、劳动节、国庆节等（true/false，默认 true）\n显示24节气：小寒、大寒、立春等（true/false，默认 true）\n显示传统节日：春节、元宵、端午、中秋及母亲节、父亲节等（true/false，默认 true）\n面板标题：自定义面板标题（默认 节日倒计时）\nholiday_on：中文功能名「节日前夕提醒开关」；启用或关闭节日前夕通知（true/false，默认 true）\nholiday_cron：中文功能名「节日前夕提醒时间」；五段 Cron 表达式（默认 30 19 * * *，每天 19:30）
+#!arguments=显示公历节日:true,显示24节气:true,显示传统节日:true,面板标题:节日倒计时,节日前夕提醒开关:true,节日前夕提醒时间:"30 19 * * *"
+#!arguments-desc=显示公历节日：元旦、劳动节、国庆节等（true/false，默认 true）\n显示24节气：小寒、大寒、立春等（true/false，默认 true）\n显示传统节日：春节、元宵、端午、中秋及母亲节、父亲节等（true/false，默认 true）\n面板标题：自定义面板标题（默认 节日倒计时）\n节日前夕提醒开关：启用或关闭节日前夕通知（true/false，默认 true）\n节日前夕提醒时间：五段 Cron 表达式（默认 30 19 * * *，每天 19:30）
 
 [Panel]
 HolidayCountdown = title="节日倒计时",content="点击刷新查看节日倒计时",style=info,script-name=HolidayCountdownPanel,update-interval=3600
@@ -14,4 +14,4 @@ HolidayCountdown = title="节日倒计时",content="点击刷新查看节日倒�
 # 1. 首页信息面板（generic，每小时自动刷新一次，纯本地计算零流量）
 HolidayCountdownPanel = type=generic,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS={{{显示公历节日}}}#@#SHOW_TERMS={{{显示24节气}}}#@#SHOW_TRADITIONAL={{{显示传统节日}}}#@#TITLE={{{面板标题}}}#@#MODE=panel"
 # 2. 节日前夕提醒：默认每天 19:30（按 Surge/设备时区）检查次日是否为已开启类别的节日/节气，若是则推送通知
-HolidayCountdownNotify = type=cron,cronexp="{{{holiday_cron}}}",wake-system=true,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS={{{显示公历节日}}}#@#SHOW_TERMS={{{显示24节气}}}#@#SHOW_TRADITIONAL={{{显示传统节日}}}#@#TITLE={{{面板标题}}}#@#NOTIFY_ENABLED={{{holiday_on}}}#@#MODE=notify"
+HolidayCountdownNotify = type=cron,cronexp="{{{节日前夕提醒时间}}}",wake-system=true,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS={{{显示公历节日}}}#@#SHOW_TERMS={{{显示24节气}}}#@#SHOW_TRADITIONAL={{{显示传统节日}}}#@#TITLE={{{面板标题}}}#@#NOTIFY_ENABLED={{{节日前夕提醒开关}}}#@#MODE=notify"

@@ -1,10 +1,10 @@
 #!name=中国移动（Hark 仪表盘 Surge 版）
 #!desc=中国移动话费、流量与语音面板、登录捕获和可调度的保活；余额通知、连续会话过期提醒均可单独控制并自定义计划。默认余额每天 20:00 检查，欠费或低于上限时每日提醒，达到上限后每周日 20:00 简洁通知；保活默认每天 08:00、20:00。首次使用需开启 MITM 并信任 Surge CA 证书，填写手机号后打开「中国移动」App 登录一次以捕获会话。
 #!category=工具
-#!version=1.4.1
+#!version=1.4.2
 #!date=2027-01-01
-#!arguments=手机号,自动抓包:true,每次抓包通知:false,显示已用流量:false,面板标题:中国移动,调试模式:false,余额通知开关:true,余额提醒上限:20,cm_keepalive_on:true,cm_ka_am_cron:"0 8 * * *",cm_ka_pm_cron:"0 20 * * *",cm_balance_cron:"0 20 * * *"
-#!arguments-desc=手机号：11 位移动手机号（必填）\n自动抓包：打开中国移动 App 时自动更新登录信息（true/false，默认 true）\n每次抓包通知：每次抓到登录信息都推送通知（true/false，默认 false，仅首次/恢复时通知）\n显示已用流量：面板是否显示已用流量（true/false，默认 false）\n面板标题：首页仪表盘标题（默认 中国移动）\n调试模式：是否显示调试信息（true/false，默认 false）\n余额通知开关：启用或关闭欠费、低余额、每周余额概况通知（true/false，默认 true）\n余额提醒上限：低于该金额每日提醒，达到或高于该金额每周日通知（元，默认 20）\ncm_keepalive_on：中文功能名「保活过期提醒开关」；启用或关闭连续 3 次会话过期后的通知（true/false，默认 true）\ncm_ka_am_cron：中文功能名「早间保活时间」；控制早间保活与过期状态检查，五段 Cron 表达式（默认 0 8 * * *，每天 08:00）\ncm_ka_pm_cron：中文功能名「晚间保活时间」；控制晚间保活与过期状态检查，五段 Cron 表达式（默认 0 20 * * *，每天 20:00）\ncm_balance_cron：中文功能名「余额通知时间」；余额通知任务的五段 Cron 表达式（默认 0 20 * * *，每天 20:00；每日提醒与每周日余额概况共用）
+#!arguments=手机号,自动抓包:true,每次抓包通知:false,显示已用流量:false,面板标题:中国移动,调试模式:false,余额通知开关:true,余额提醒上限:20,保活过期提醒开关:true,早间保活时间:"0 8 * * *",晚间保活时间:"0 20 * * *",余额通知时间:"0 20 * * *"
+#!arguments-desc=手机号：11 位移动手机号（必填）\n自动抓包：打开中国移动 App 时自动更新登录信息（true/false，默认 true）\n每次抓包通知：每次抓到登录信息都推送通知（true/false，默认 false，仅首次/恢复时通知）\n显示已用流量：面板是否显示已用流量（true/false，默认 false）\n面板标题：首页仪表盘标题（默认 中国移动）\n调试模式：是否显示调试信息（true/false，默认 false）\n余额通知开关：启用或关闭欠费、低余额、每周余额概况通知（true/false，默认 true）\n余额提醒上限：低于该金额每日提醒，达到或高于该金额每周日通知（元，默认 20）\n保活过期提醒开关：启用或关闭连续 3 次会话过期后的通知（true/false，默认 true）\n早间保活时间：控制早间保活与过期状态检查，五段 Cron 表达式（默认 0 8 * * *，每天 08:00）\n晚间保活时间：控制晚间保活与过期状态检查，五段 Cron 表达式（默认 0 20 * * *，每天 20:00）\n余额通知时间：余额通知任务的五段 Cron 表达式（默认 0 20 * * *，每天 20:00；每日提醒与每周日余额概况共用）
 
 [Panel]
 中国移动仪表盘 = title="{{{面板标题}}}",content="等待首次刷新（点击手动更新）",script-name=中国移动面板-Hark,update-interval=86400
@@ -14,11 +14,11 @@
 中国移动面板-Hark = type=generic,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=20,argument="mode=panel&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&title={{{面板标题}}}&debug={{{调试模式}}}"
 
 # 2. 会话保活：每天 08:00、20:00 后台查询；过期通知可单独关闭
-中国移动保活早间-Hark = type=cron,cronexp="{{{cm_ka_am_cron}}}",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=keepalive&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&debug={{{调试模式}}}&keepalive_notify={{{cm_keepalive_on}}}"
-中国移动保活晚间-Hark = type=cron,cronexp="{{{cm_ka_pm_cron}}}",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=keepalive&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&debug={{{调试模式}}}&keepalive_notify={{{cm_keepalive_on}}}"
+中国移动保活早间-Hark = type=cron,cronexp="{{{早间保活时间}}}",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=keepalive&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&debug={{{调试模式}}}&keepalive_notify={{{保活过期提醒开关}}}"
+中国移动保活晚间-Hark = type=cron,cronexp="{{{晚间保活时间}}}",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=keepalive&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&debug={{{调试模式}}}&keepalive_notify={{{保活过期提醒开关}}}"
 
 # 3. 余额通知：每天 20:00 检查；欠费或低于余额提醒上限时每日提醒，达到上限后每周日通知
-中国移动通知-Hark = type=cron,cronexp="{{{cm_balance_cron}}}",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=notify&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&title={{{面板标题}}}&debug={{{调试模式}}}&balance_notify={{{余额通知开关}}}&low_balance_threshold={{{余额提醒上限}}}"
+中国移动通知-Hark = type=cron,cronexp="{{{余额通知时间}}}",wake-system=true,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,timeout=30,argument="mode=notify&phone={{{手机号}}}&show_used_flow={{{显示已用流量}}}&title={{{面板标题}}}&debug={{{调试模式}}}&balance_notify={{{余额通知开关}}}&low_balance_threshold={{{余额提醒上限}}}"
 
 # 4. 登录参数捕获：仅匹配登录与会话刷新路径，降低 Surge iOS 内存开销
 中国移动登录捕获-Hark = type=http-request,pattern=(?i)^https?:\/\/(client\.app\.coc\.10086\.cn(:\d+)?\/biz-orange\/[a-z]{2}\/[^?]*(autoLogin|refreshSession)|10086\.online-cmcc\.cn(:\d+)?[^?]*(autoLogin|refreshSession|\/login)),script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.js,requires-body=true,max-size=1048576,timeout=15,argument="mode=capture-request&capture={{{自动抓包}}}&capture_notify={{{每次抓包通知}}}&phone={{{手机号}}}&debug={{{调试模式}}}"
