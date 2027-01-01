@@ -13,5 +13,5 @@ HolidayCountdown = title="节日倒计时",content="点击刷新查看节日倒�
 [Script]
 # 1. 首页信息面板（generic，每小时自动刷新一次，纯本地计算零流量）
 HolidayCountdownPanel = type=generic,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS={{{显示公历节日}}}#@#SHOW_TERMS={{{显示24节气}}}#@#SHOW_TRADITIONAL={{{显示传统节日}}}#@#TITLE={{{面板标题}}}#@#MODE=panel"
-# 2. 节日前夕提醒：每天北京时间 19:30 检查次日是否为已开启类别的节日/节气，若是则推送通知
+# 2. 节日前夕提醒：默认每天 19:30（按 Surge/设备时区）检查次日是否为已开启类别的节日/节气，若是则推送通知
 HolidayCountdownNotify = type=cron,cronexp="{{{节日前夕提醒时间}}}",wake-system=true,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.js,argument="SHOW_HOLIDAYS={{{显示公历节日}}}#@#SHOW_TERMS={{{显示24节气}}}#@#SHOW_TRADITIONAL={{{显示传统节日}}}#@#TITLE={{{面板标题}}}#@#NOTIFY_ENABLED={{{节日前夕提醒开关}}}#@#MODE=notify"
