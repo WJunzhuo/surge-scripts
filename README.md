@@ -13,6 +13,9 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 ├── holiday-countdown/
 │   ├── holiday-countdown-surge.sgmodule
 │   └── holiday-countdown-surge.js
+├── memory-usage/
+│   ├── memory-usage-surge.sgmodule
+│   └── memory-usage-surge.js
 ├── oil-widget/
 │   ├── oil-widget-surge.sgmodule
 │   └── oil-widget-surge.js
@@ -40,6 +43,7 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 | `wsgg-hark/` | 网上国网电费余额、用电量与阶梯电价面板；余额偏低提醒可点击直接唤起支付宝网上国网小程序，默认上限 20 元 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) |
 | `oil-widget/` | 全国各省市 92/95/98 号汽油与 0 号柴油价格面板、调价提醒和每周简报 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) |
 | `holiday-countdown/` | 公历节日、24 节气与传统节日倒计时面板，以及节前提醒 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) |
+| `memory-usage/` | 仅显示 Surge 引擎当前物理内存占用（需 Surge iOS 5.22.0 或以上） | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fmemory-usage%2Fmemory-usage-surge.sgmodule) |
 
 ---
 
