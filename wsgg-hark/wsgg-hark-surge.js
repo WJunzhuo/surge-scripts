@@ -1473,7 +1473,7 @@ async function main() {
     }
     const nTitle = p.owe ? `${baseTitle} · 欠费` : (isLow ? `${baseTitle} · 余额偏低` : baseTitle);
     const nPayload = { title: nTitle, subtitle: '', body: buildNotifyBody(p, r, isLow) };
-    if (p.owe || isLow) nPayload.url = 'https://ur.alipay.com/_2k9oAYpy2LtU1LFBiDYHNj';
+    if (p.owe || isLow) nPayload.url = 'alipays://platformapi/startapp?appId=2021002169696627&page=pages%2Findex%2Findex';
     ctx.notify(nPayload);
     safeDone();
     return;

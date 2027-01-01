@@ -1323,7 +1323,7 @@ async function handleNotify(ctx) {
     subtitle: '',
     body,
   };
-  if (isOwe || isLow) nPayload.url = 'https://ur.alipay.com/_1UFgMioMDJmVerupLEH0gG';
+  if (isOwe || isLow) nPayload.url = 'alipays://platformapi/startapp?appId=2021001107610820&page=pages%2Ftop-up%2Fhome%2Findex';
   ctx.notify(nPayload);
 }
 
