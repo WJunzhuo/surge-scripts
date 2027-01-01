@@ -863,6 +863,7 @@ function maybeSendAdjustNotify(regionSlug, notifyEnabled, forceNotify, adjDate, 
   const policy = String(args.OIL_POLICY || DEFAULT_POLICY).trim() || DEFAULT_POLICY;
   const notifyEnabled = isTrue(args.OIL_NOTIFY, true);
   const notifyOnError = isTrue(args.NOTIFY_ON_ERROR, true);
+  const weeklyNotifyEnabled = isTrue(args.WEEKLY_NOTIFY, true);
   const forceNotify = isTrue(args.FORCE_NOTIFY, false);
   const customTitle = String(args.OIL_TITLE || '').trim();
 
@@ -887,6 +888,11 @@ function maybeSendAdjustNotify(regionSlug, notifyEnabled, forceNotify, adjDate, 
   }, GLOBAL_BUDGET_MS);
 
   try {
+    if (mode === 'weekly' && !weeklyNotifyEnabled) {
+      console.log('[oil-widget] weekly notification disabled');
+      doneOnce();
+      return;
+    }
     if (!regionSlug) {
       const msg = `无法识别城市：${regionInput}`;
       console.log(`[oil-widget] ${msg}`);

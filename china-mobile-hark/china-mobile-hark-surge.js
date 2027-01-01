@@ -371,6 +371,7 @@ function buildEnv(args) {
     CM_TITLE: pick('title', 'CM_TITLE', '中国移动'),
     CM_DEBUG: pick('debug', 'CM_DEBUG', 'false'),
     CM_BALANCE_NOTIFY: pick('balance_notify', 'BALANCE_NOTIFY', 'true'),
+    CM_KEEPALIVE_NOTIFY: pick('keepalive_notify', 'CM_KEEPALIVE_NOTIFY', 'true'),
     CM_LOW_BALANCE_THRESHOLD: pick('low_balance_threshold', 'LOW_BALANCE_THRESHOLD', '20'),
     CM_NOTIFY_WEEKDAY: pick('notify_weekday', 'NOTIFY_WEEKDAY', '0'),
     CM_FORCE_NOTIFY: pick('force_notify', 'FORCE_NOTIFY', 'false'),
@@ -1229,8 +1230,13 @@ async function handleKeepAlive(ctx) {
     ctx.storage.set('cm_expire_fails', String(fails));
     const last = parseInt(ctx.storage.get('cm_expire_notify') || '0', 10);
     if (fails >= 3 && Date.now() - last > 6 * 3600 * 1000) {
-      ctx.storage.set('cm_expire_notify', String(Date.now()));
-      ctx.notify({ title: '中国移动', body: '登录已过期，打开「中国移动」App 停留几秒即可恢复' });
+      const notifySwitch = String(ctx.env.CM_KEEPALIVE_NOTIFY == null ? 'true' : ctx.env.CM_KEEPALIVE_NOTIFY).trim().toLowerCase();
+      if (['false', '0', 'no', 'off'].includes(notifySwitch)) {
+        dlog('会话过期提醒已关闭');
+      } else {
+        ctx.storage.set('cm_expire_notify', String(Date.now()));
+        ctx.notify({ title: '中国移动', body: '登录已过期，打开「中国移动」App 停留几秒即可恢复' });
+      }
     }
   } else if (!expired) {
     ctx.storage.set('cm_expire_notify', '0');

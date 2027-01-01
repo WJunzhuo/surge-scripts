@@ -337,6 +337,12 @@ let runMode = 'panel';
   panelTitle = env.WIDGET_TITLE || '订阅流量';
   runMode = String(env.MODE || 'panel').trim().toLowerCase() === 'notify' ? 'notify' : 'panel';
   const customUA = env.SUBSCRIPTION_USER_AGENT || '';
+  const notifySwitch = String(env.NOTIFY_ENABLED == null || String(env.NOTIFY_ENABLED).trim() === '' ? 'true' : env.NOTIFY_ENABLED).trim().toLowerCase();
+  if (runMode === 'notify' && ['false', '0', 'no', 'off'].includes(notifySwitch)) {
+    finished = true;
+    $done();
+    return;
+  }
 
   const subs = [];
   for (let i = 1; i <= MAX_SUBS; i += 1) {

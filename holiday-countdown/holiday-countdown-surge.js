@@ -398,6 +398,7 @@ function formatYMD(ymd) {
     showTerms: parseBool(args.SHOW_TERMS, true),
     showTraditional: parseBool(args.SHOW_TRADITIONAL, true),
   };
+  const notifyEnabled = parseBool(args.NOTIFY_ENABLED, true);
 
   try {
     const todayYMD = args.TEST_DATE ? parseYMD(args.TEST_DATE) : getBeijingYMD(Date.now());
@@ -406,6 +407,11 @@ function formatYMD(ymd) {
     }
 
     if (mode === 'notify') {
+      if (!notifyEnabled) {
+        console.log('[holiday-countdown] notification disabled');
+        $done();
+        return;
+      }
       const tomorrowYMD = addDaysYMD(todayYMD, 1);
       const names = getHolidaysOnDate(tomorrowYMD, opts);
       if (names.length > 0) {
