@@ -4,7 +4,7 @@
 #!version=1.4.0
 #!date=2027-01-01
 #!arguments=手机号,自动抓包:true,每次抓包通知:false,显示已用流量:false,面板标题:中国移动,调试模式:false,余额通知开关:true,余额提醒上限:20,cm_keepalive_notify:true,cm_keepalive_morning_cron:"0 8 * * *",cm_keepalive_evening_cron:"0 20 * * *",cm_balance_notify_cron:"0 20 * * *"
-#!arguments-desc=手机号：11 位移动手机号（必填）\n自动抓包：打开中国移动 App 时自动更新登录信息（true/false，默认 true）\n每次抓包通知：每次抓到登录信息都推送通知（true/false，默认 false，仅首次/恢复时通知）\n显示已用流量：面板是否显示已用流量（true/false，默认 false）\n面板标题：首页仪表盘标题（默认 中国移动）\n调试模式：是否显示调试信息（true/false，默认 false）\n余额通知开关：启用或关闭欠费、低余额、每周余额概况通知（true/false，默认 true）\n余额提醒上限：低于该金额每日提醒，达到或高于该金额每周日通知（元，默认 20）\ncm_keepalive_notify：启用或关闭连续 3 次会话过期后的通知（true/false，默认 true）\ncm_keepalive_morning_cron：控制早间保活与过期状态检查，五段 Cron 表达式（默认 0 8 * * *，每天 08:00）\ncm_keepalive_evening_cron：控制晚间保活与过期状态检查，五段 Cron 表达式（默认 0 20 * * *，每天 20:00）\ncm_balance_notify_cron：余额通知任务的五段 Cron 表达式（默认 0 20 * * *，每天 20:00；每日提醒与每周日余额概况共用）
+#!arguments-desc=手机号：11 位移动手机号（必填）\n自动抓包：打开中国移动 App 时自动更新登录信息（true/false，默认 true）\n每次抓包通知：每次抓到登录信息都推送通知（true/false，默认 false，仅首次/恢复时通知）\n显示已用流量：面板是否显示已用流量（true/false，默认 false）\n面板标题：首页仪表盘标题（默认 中国移动）\n调试模式：是否显示调试信息（true/false，默认 false）\n余额通知开关：启用或关闭欠费、低余额、每周余额概况通知（true/false，默认 true）\n余额提醒上限：低于该金额每日提醒，达到或高于该金额每周日通知（元，默认 20）\ncm_keepalive_notify：中文功能名「保活过期提醒开关」；启用或关闭连续 3 次会话过期后的通知（true/false，默认 true）\ncm_keepalive_morning_cron：中文功能名「早间保活时间」；控制早间保活与过期状态检查，五段 Cron 表达式（默认 0 8 * * *，每天 08:00）\ncm_keepalive_evening_cron：中文功能名「晚间保活时间」；控制晚间保活与过期状态检查，五段 Cron 表达式（默认 0 20 * * *，每天 20:00）\ncm_balance_notify_cron：中文功能名「余额通知时间」；余额通知任务的五段 Cron 表达式（默认 0 20 * * *，每天 20:00；每日提醒与每周日余额概况共用）
 
 [Panel]
 中国移动仪表盘 = title="{{{面板标题}}}",content="等待首次刷新（点击手动更新）",script-name=中国移动面板-Hark,update-interval=86400

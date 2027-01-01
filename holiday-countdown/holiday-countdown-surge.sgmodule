@@ -5,7 +5,7 @@
 #!date=2027-01-01
 #!system=ios
 #!arguments=显示公历节日:true,显示24节气:true,显示传统节日:true,面板标题:节日倒计时,holiday_notify_enabled:true,holiday_notify_cron:"30 19 * * *"
-#!arguments-desc=显示公历节日：元旦、劳动节、国庆节等（true/false，默认 true）\n显示24节气：小寒、大寒、立春等（true/false，默认 true）\n显示传统节日：春节、元宵、端午、中秋及母亲节、父亲节等（true/false，默认 true）\n面板标题：自定义面板标题（默认 节日倒计时）\nholiday_notify_enabled：启用或关闭节日前夕通知（true/false，默认 true）\nholiday_notify_cron：五段 Cron 表达式（默认 30 19 * * *，每天 19:30）
+#!arguments-desc=显示公历节日：元旦、劳动节、国庆节等（true/false，默认 true）\n显示24节气：小寒、大寒、立春等（true/false，默认 true）\n显示传统节日：春节、元宵、端午、中秋及母亲节、父亲节等（true/false，默认 true）\n面板标题：自定义面板标题（默认 节日倒计时）\nholiday_notify_enabled：中文功能名「节日前夕提醒开关」；启用或关闭节日前夕通知（true/false，默认 true）\nholiday_notify_cron：中文功能名「节日前夕提醒时间」；五段 Cron 表达式（默认 30 19 * * *，每天 19:30）
 
 [Panel]
 HolidayCountdown = title="节日倒计时",content="点击刷新查看节日倒计时",style=info,script-name=HolidayCountdownPanel,update-interval=3600
