@@ -2,13 +2,11 @@
 
 Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` 与配套脚本。公开仓库不包含任何个人隐私数据、手机号、密码、密钥、证书或真实订阅链接。
 
-## 目录结构
+## 模块与脚本目录
 
 ```text
 .
 ├── README.md
-├── config/
-│   └── Surge-merged.conf
 ├── china-mobile-hark/
 │   ├── china-mobile-hark-surge.sgmodule
 │   └── china-mobile-hark-surge.js
