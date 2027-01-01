@@ -370,6 +370,7 @@ function buildEnv(args) {
     CM_SHOW_USED_FLOW: pick('show_used_flow', 'CM_SHOW_USED_FLOW', 'false'),
     CM_TITLE: pick('title', 'CM_TITLE', '中国移动'),
     CM_DEBUG: pick('debug', 'CM_DEBUG', 'false'),
+    CM_BALANCE_NOTIFY: pick('balance_notify', 'BALANCE_NOTIFY', 'true'),
     CM_LOW_BALANCE_THRESHOLD: pick('low_balance_threshold', 'LOW_BALANCE_THRESHOLD', '20'),
     CM_NOTIFY_WEEKDAY: pick('notify_weekday', 'NOTIFY_WEEKDAY', '0'),
     CM_FORCE_NOTIFY: pick('force_notify', 'FORCE_NOTIFY', 'false'),
@@ -1240,6 +1241,11 @@ async function handleKeepAlive(ctx) {
 /* ==================== 通知模式（cron） ==================== */
 
 async function handleNotify(ctx) {
+  const notifySwitch = String(ctx.env.CM_BALANCE_NOTIFY || 'true').trim().toLowerCase();
+  if (['false', '0', 'no', 'off'].includes(notifySwitch)) {
+    dlog('余额通知已关闭');
+    return;
+  }
   const title = (ctx.env.CM_TITLE || '中国移动').trim() || '中国移动';
   const r = await loadData(ctx);
 

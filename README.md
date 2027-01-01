@@ -1,6 +1,6 @@
 # surge-scripts
 
-Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` 与配套脚本。公开仓库不包含任何个人隐私数据、手机号、密码、密钥、证书或真实订阅链接。
+Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其中文参数说明。公开仓库不包含个人隐私数据、手机号、密码、密钥、证书或真实订阅链接。
 
 ## 模块与脚本目录
 
@@ -27,15 +27,15 @@ Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` �
 
 ---
 
-## 模块一览与上游仓库
+## 模块一览
 
-| 模块目录 | 功能概述 | 上游仓库 | `.sgmodule` Raw 安装链接 |
-| --- | --- | --- | --- |
-| `china-mobile-hark/` | 中国移动话费/流量/语音仪表盘、登录与 Cookie 捕获、12 小时保活、低余额/每周日通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`china-mobile-hark-dash.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/china-mobile-hark/china-mobile-hark-surge.sgmodule` |
-| `sub-traffic-hark-v2/` | 最多 4 个代理订阅流量监控面板、今日已用与重置/到期倒计时、每日 20:00 简洁汇总通知 | [zhaohantao1360-hash/Hark](https://github.com/zhaohantao1360-hash/Hark)（`sub-traffic-hark-v2.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/sub-traffic-hark-v2/sub-traffic-hark-v2-surge.sgmodule` |
-| `wsgg-hark/` | 网上国网电费余额、昨日/本月/上月用电与 31 省阶梯电价面板、定时静默刷新与可选余额通知 | [idodo777/Me](https://github.com/idodo777/Me)（`wsgg/wsgg.yaml`；协议参考 [stevenjoezhang/hass-state-grid](https://github.com/stevenjoezhang/hass-state-grid)） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/wsgg-hark/wsgg-hark-surge.sgmodule` |
-| `oil-widget/` | 全国各省市 92/95/98/0# 实时油价面板、3 天内调价提醒（去重）、每周日 20:00 简洁周报 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Oil_Widget.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/oil-widget/oil-widget-surge.sgmodule` |
-| `holiday-countdown/` | 公历节日、24 节气与传统节日倒计时面板（纯本地零流量）、每晚 19:30 节前提醒 | [IBL3ND/module](https://github.com/IBL3ND/module)（`Holiday_Countdown.yaml`） | `https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/holiday-countdown/holiday-countdown-surge.sgmodule` |
+| 模块目录 | 功能概述 | 安装 |
+| --- | --- | --- |
+| `china-mobile-hark/` | 中国移动话费、流量与语音面板，自动抓包和 12 小时保活；欠费或余额低于自设上限时每日提醒，达到上限后每周日通知（默认上限 20 元） | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fchina-mobile-hark%2Fchina-mobile-hark-surge.sgmodule) |
+| `sub-traffic-hark-v2/` | 最多 4 个代理订阅的剩余流量、已用流量和重置/到期倒计时面板，每日汇总通知 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fsub-traffic-hark-v2%2Fsub-traffic-hark-v2-surge.sgmodule) |
+| `wsgg-hark/` | 网上国网电费余额、用电量与阶梯电价面板；欠费或余额低于自设上限时每日提醒，达到上限后每周日通知（默认上限 20 元） | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fwsgg-hark%2Fwsgg-hark-surge.sgmodule) |
+| `oil-widget/` | 全国各省市 92/95/98 号汽油与 0 号柴油价格面板、调价提醒和每周简报 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) |
+| `holiday-countdown/` | 公历节日、24 节气与传统节日倒计时面板，以及节前提醒 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) |
 
 ---
 
@@ -43,15 +43,13 @@ Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` �
 
 本仓库统一通过独立的 `.sgmodule` 模块安装。每个模块可单独启用和编辑参数；不要重复安装同一个模块，以免出现重复面板或通知。
 
-### 方式：点击安装 `.sgmodule` 模块
+### 方式一：点击跳转安装 `.sgmodule` 模块
 
-1. **复制安装链接**：在上方模块一览中找到需要的模块，复制对应的 Raw 链接。
-2. **导入模块**：
-   - **Surge iOS**：打开 Surge → **设置**（或配置页中的 **模块**）→ **模块** → 右上角 **安装新模块** → 粘贴 Raw 链接并确认。
-   - **Surge Mac**：打开 Surge → **模块（Modules）** → **安装新模块（Install New Module...）** → 粘贴 Raw 链接并确认。
-3. **开启并编辑参数**：在模块列表启用模块，点模块右侧的信息/编辑按钮进入 **模块参数（Arguments）**，按下方该模块的说明填写并保存。
-4. **更新外部资源**：打开 **外部资源** 页面并点 **更新**，确保模块配套脚本已下载。
-5. **查看面板**：回到 Surge 首页/概览查看新增的 `[Panel]` 卡片；点卡片可手动刷新。
+1. 在上方模块一览中找到需要的模块，点击对应的 **点击跳转安装**。
+2. 在 Surge 中确认安装模块。
+3. 在模块列表启用模块，点击模块右侧的信息/编辑按钮进入 **模块参数（Arguments）**，按下方该模块的说明填写并保存。
+4. 打开 **外部资源** 页面并点击 **更新**，确保模块配套脚本已下载。
+5. 回到 Surge 首页/概览查看新增的 `[Panel]` 卡片；点击卡片可手动刷新。
 
 ## 各模块参数编辑
 
@@ -59,7 +57,7 @@ Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` �
 
 ### 1. 中国移动仪表盘与通知（`china-mobile-hark/`）
 
-在 Surge 中打开 **中国移动** 模块的参数编辑页：
+在 Surge 中打开 **中国移动** 模块的参数编辑页。余额通知默认开启：每天 20:00，欠费或余额低于「余额提醒上限」时提醒充值；达到或超过上限时仅在每周日 20:00 推送简洁余额。默认上限为 20 元。
 
 | 参数 | 填写说明 |
 | --- | --- |
@@ -69,6 +67,8 @@ Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` �
 | 显示已用流量 | `true` 显示已用流量，`false` 显示剩余流量；默认 `false`。 |
 | 面板标题 | 设置首页面板标题；默认「中国移动」。 |
 | 调试模式 | `true` 时在面板显示调试信息；默认 `false`。 |
+| 余额通知开关 | 是否启用话费余额通知；`true` 开启，`false` 关闭；默认 `true`。 |
+| 余额提醒上限 | 填写金额（元）。低于此金额每天提醒，达到或高于此金额每周日通知；默认 `20`。 |
 
 首次使用时，在手机上完成 Surge MITM 与证书设置，再打开中国移动 App 登录一次以捕获会话。
 
@@ -85,9 +85,9 @@ Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` �
 | 面板标题 | 设置面板与汇总通知标题；默认「订阅流量」。 |
 | 自定义UA | 自定义获取订阅时使用的 User-Agent；留空会自动尝试常见客户端标识。 |
 
-### 3. 网上国网电费面板（`wsgg-hark/`）
+### 3. 网上国网电费面板与余额通知（`wsgg-hark/`）
 
-在 Surge 中打开 **网上国网** 模块的参数编辑页：
+在 Surge 中打开 **网上国网** 模块的参数编辑页。余额通知默认开启：每天 20:00，欠费或余额低于「余额提醒上限」时提醒充值；达到或超过上限时仅在每周日 20:00 推送简洁余额。默认上限为 20 元。
 
 | 参数 | 填写说明 |
 | --- | --- |
@@ -101,6 +101,8 @@ Surge 首页信息面板与定时通知模块集合，包含独立 `.sgmodule` �
 | 刷新间隔小时 | 设置缓存刷新间隔，默认 6 小时；可按需设为 `6`、`12` 或 `24`。 |
 | 面板标题 | 设置面板与通知标题；默认「网上国网」。 |
 | 异常提醒 | 定时刷新遇到短信验证或登录信息错误时是否通知；默认 `true`。 |
+| 余额通知开关 | 是否启用电费余额通知；`true` 开启，`false` 关闭；默认 `true`。 |
+| 余额提醒上限 | 填写金额（元）。低于此金额每天提醒，达到或高于此金额每周日通知；默认 `20`。 |
 
 ### 4. 全国实时油价面板与通知（`oil-widget/`）
 

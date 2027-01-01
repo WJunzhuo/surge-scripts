@@ -1394,6 +1394,10 @@ async function main() {
   }
 
   if (mode === 'notify') {
+    if (!isTruthy(env.BALANCE_NOTIFY, true)) {
+      safeDone();
+      return;
+    }
     if (!clean(env.SGCC_USERNAME) || !clean(env.SGCC_PASSWORD)) {
       safeDone();
       return;
