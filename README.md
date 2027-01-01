@@ -29,7 +29,7 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 
 ## 导入仓库中的主配置
 
-如需在 Surge 中导入仓库现有主配置，可点击[在 Surge 中导入主配置](surge:///install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf)。此链接只读取并导入仓库文件，不会修改仓库中的配置文件。
+如需在 Surge 中导入仓库现有主配置，可点击[在 Surge 中导入主配置](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fconfig%2FSurge-merged.conf)。此链接只读取并导入仓库文件，不会修改仓库中的配置文件。
 
 ## 模块一览
 
