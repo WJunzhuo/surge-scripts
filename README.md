@@ -179,14 +179,14 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 
 | 参数 | 填写说明 |
 | --- | --- |
-| `pdd_enabled` / `pdd_schedule` | 拼多多签到开关及五段 Cron 时间；默认 `true`、`0 7 * * *`。开关关闭时也停止该 App 的 Cookie 捕获。 |
-| `sgcc_enabled` / `sgcc_schedule` | 网上国网签到开关及五段 Cron 时间；默认 `true`、`1 7 * * *`。 |
-| `smzdm_enabled` / `smzdm_schedule` | 什么值得买签到开关及五段 Cron 时间；默认 `true`、`2 7 * * *`。开关关闭时也停止该 App 的 Cookie 捕获。 |
-| `summary_enabled` / `summary_schedule` | 合并通知开关及五段 Cron 时间；默认 `true`、`3 7 * * *`。建议保持在三项签到之后。 |
-| `phone` / `password` | 网上国网登录手机号与密码，只在本机模块参数中填写。 |
-| `sms` | 网上国网首次新设备登录要求的短信验证码；平时留空。 |
-| `sgcc_client_priv` / `sgcc_check_key` | 网上国网上游脚本的协议常量。为避免将密钥放入公开仓库，默认留空；首次使用时在上游 SGCC 脚本中找到同名常量，只填入本机模块参数。 |
-| `smzdm_sign_key` | 什么值得买上游脚本的签名常量。默认留空；首次使用时在上游 SMZDM 脚本中找到 `SIGN_KEY`，只填入本机模块参数。 |
-| `sgcc_debug` | 网上国网调试模式；默认 `false`。 |
+| 拼多多签到开关 / 拼多多签到时间 | 签到开关使用 `true` 开启、`false` 关闭；关闭时也停止拼多多登录信息捕获，默认开启。签到时间使用五段式定时表达式，默认 `0 7 * * *`（每天 07:00）。 |
+| 网上国网签到开关 / 网上国网签到时间 | 签到开关使用 `true` 开启、`false` 关闭，默认开启。签到时间默认 `1 7 * * *`（每天 07:01）。 |
+| 什么值得买签到开关 / 什么值得买签到时间 | 签到开关使用 `true` 开启、`false` 关闭；关闭时也停止登录信息捕获，默认开启。签到时间默认 `2 7 * * *`（每天 07:02）。 |
+| 签到汇总开关 / 签到汇总时间 | 汇总开关使用 `true` 开启、`false` 关闭，默认开启。汇总时间默认 `3 7 * * *`（每天 07:03），建议安排在三项签到之后。 |
+| 网上国网手机号 / 网上国网密码 | 网上国网登录手机号和密码；仅在手机 Surge 的本机模块参数中填写。 |
+| 短信验证码 | 网上国网短信验证码；仅首次新设备验证时填写，平时留空。 |
+| 网上国网解密参数 / 网上国网校验参数 | 默认留空。首次使用时从上游网上国网脚本中找到同名字段，只填入本机模块参数，不要提交到公开仓库。 |
+| 什么值得买签名参数 | 默认留空。首次使用时在上游脚本中找到 `SIGN_KEY` 字段，只填入本机模块参数，不要提交到公开仓库。 |
+| 网上国网调试开关 | 调试输出开关使用 `true` 开启、`false` 关闭；默认关闭。 |
 
-上游脚本来源：拼多多（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js）、网上国网（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/sgcc/sgcc.js）、什么值得买（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/smzdm/smzdm.js）。账号、密码、Cookie 和协议常量均不写入仓库。
+上游脚本来源：拼多多（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js）、网上国网（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/sgcc/sgcc.js）、什么值得买（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/smzdm/smzdm.js）。账号、密码、登录信息和协议常量均不写入仓库。
