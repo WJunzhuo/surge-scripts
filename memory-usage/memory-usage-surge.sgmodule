@@ -1,12 +1,14 @@
 #!name=Surge 内存占用
 #!desc=仅显示 Surge 引擎当前物理内存占用，需 Surge iOS 5.22.0 或以上。
 #!category=工具
-#!version=1.0.0
+#!version=1.0.1
 #!date=2027-01-02
 #!system=ios
+#!arguments=接口地址:"http://127.0.0.1:6171",接口密钥:""
+#!arguments-desc=接口地址：本机 Surge HTTP API 地址，默认 http://127.0.0.1:6171；若 Surge 仅监听其他地址或端口，请填写 Surge 中配置的本机 API 地址。\n接口密钥：Surge HTTP API 密钥，必填；仅发送到上方指定的本机地址。
 
 [Panel]
 内存占用 = title="内存占用",content="--",script-name=内存占用面板,update-interval=60
 
 [Script]
-内存占用面板 = type=generic,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/memory-usage/memory-usage-surge.js
+内存占用面板 = type=generic,timeout=10,script-path=https://raw.githubusercontent.com/WJunzhuo/surge-scripts/main/memory-usage/memory-usage-surge.js,argument="API_ADDRESS={{{接口地址}}}#@#API_KEY={{{接口密钥}}}"
