@@ -7,9 +7,17 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 ```text
 .
 ├── README.md
+├── checkin-summary/
+│   └── checkin-summary-surge.js (旧版独立脚本)
 ├── china-mobile-hark/
 │   ├── china-mobile-hark-surge.sgmodule
 │   └── china-mobile-hark-surge.js
+├── daily-checkin/
+│   ├── daily-checkin-surge.sgmodule
+│   ├── pinduoduo-surge.js
+│   ├── sgcc-surge.js
+│   ├── smzdm-surge.js
+│   └── checkin-summary-surge.js
 ├── holiday-countdown/
 │   ├── holiday-countdown-surge.sgmodule
 │   └── holiday-countdown-surge.js
@@ -44,6 +52,7 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 | `oil-widget/` | 全国各省市 92/95/98 号汽油与 0 号柴油价格面板、调价提醒和每周简报 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Foil-widget%2Foil-widget-surge.sgmodule) |
 | `holiday-countdown/` | 公历节日、24 节气与传统节日倒计时面板，以及节前提醒 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fholiday-countdown%2Fholiday-countdown-surge.sgmodule) |
 | `memory-usage/` | 仅显示 Surge 引擎当前物理内存占用（需 Surge iOS 5.22.0 或以上） | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fmemory-usage%2Fmemory-usage-surge.sgmodule) |
+| `daily-checkin/` | 一个模块管理拼多多、网上国网、什么值得买签到；默认依次 07:00、07:01、07:02，07:03 推送一条合并通知 | [点击跳转安装](https://WJunzhuo.github.io/surge-scripts/install.html?url=https%3A%2F%2Fraw.githubusercontent.com%2FWJunzhuo%2Fsurge-scripts%2Fmain%2Fdaily-checkin%2Fdaily-checkin-surge.sgmodule) |
 
 ---
 
@@ -161,3 +170,23 @@ Surge 首页面板与通知模块合集，提供独立 `.sgmodule` 模块及其�
 | --- | --- |
 | 接口地址 | Surge 本机 HTTP API 地址，默认 `http://127.0.0.1:6171`；若 HTTP API 只监听其他地址或端口，填写 Surge 中配置的本机 API 地址。 |
 | 接口密钥 | Surge HTTP API 密钥，必填；仅用于向上方填写的本机 API 地址读取内存指标。 |
+
+
+
+### 7. 每日签到合并模块（`daily-checkin/`）
+
+一个 `.sgmodule` 同时管理拼多多、网上国网、什么值得买和签到汇总。默认按北京时间依次在 07:00、07:01、07:02 运行三项签到，07:03 推送一条简洁汇总。请将设备时区设为北京时间；如果旧版单独签到脚本仍处于启用状态，请关闭它们，避免重复执行。
+
+| 参数 | 填写说明 |
+| --- | --- |
+| `pdd_enabled` / `pdd_schedule` | 拼多多签到开关及五段 Cron 时间；默认 `true`、`0 7 * * *`。开关关闭时也停止该 App 的 Cookie 捕获。 |
+| `sgcc_enabled` / `sgcc_schedule` | 网上国网签到开关及五段 Cron 时间；默认 `true`、`1 7 * * *`。 |
+| `smzdm_enabled` / `smzdm_schedule` | 什么值得买签到开关及五段 Cron 时间；默认 `true`、`2 7 * * *`。开关关闭时也停止该 App 的 Cookie 捕获。 |
+| `summary_enabled` / `summary_schedule` | 合并通知开关及五段 Cron 时间；默认 `true`、`3 7 * * *`。建议保持在三项签到之后。 |
+| `phone` / `password` | 网上国网登录手机号与密码，只在本机模块参数中填写。 |
+| `sms` | 网上国网首次新设备登录要求的短信验证码；平时留空。 |
+| `sgcc_client_priv` / `sgcc_check_key` | 网上国网上游脚本的协议常量。为避免将密钥放入公开仓库，默认留空；首次使用时在上游 SGCC 脚本中找到同名常量，只填入本机模块参数。 |
+| `smzdm_sign_key` | 什么值得买上游脚本的签名常量。默认留空；首次使用时在上游 SMZDM 脚本中找到 `SIGN_KEY`，只填入本机模块参数。 |
+| `sgcc_debug` | 网上国网调试模式；默认 `false`。 |
+
+上游脚本来源：拼多多（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/pinduoduo/pinduoduo.js）、网上国网（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/sgcc/sgcc.js）、什么值得买（https://raw.githubusercontent.com/MaYIHEI/paperclip/refs/heads/main/app/smzdm/smzdm.js）。账号、密码、Cookie 和协议常量均不写入仓库。
